@@ -7,9 +7,13 @@ on:
     branches: [main]
 
 jobs:
-  # Bağımlılık güvenlik kapısı: yüksek/krilik zafiyet varsa pipeline kırılır
+  # Bağımlılık güvenlik kapısı: yüksek/kritik zafiyet varsa pipeline kırılır
   dependency-audit:
     runs-on: ubuntu-latest
+    env:
+      # postinstall `prisma generate` prisma.config.ts üzerinden DATABASE_URL
+      # okur; bu job veritabanına bağlanmaz, yalnızca placeholder gerekir.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ci_placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
