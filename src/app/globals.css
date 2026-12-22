@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --font-heading: var(--font-fraunces), Georgia, serif;
+  --font-heading: var(--font-display), Optima, Candara, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +39,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-blush: var(--blush);
+  --color-petal: var(--petal);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,39 +50,43 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Çeşme paleti: kireç badana, çam, begonvil. Ahşabın sıcaklığı fotoğraflardan gelir. */
 :root {
-  --background: oklch(0.985 0.001 106);
-  --foreground: oklch(0.216 0.006 56);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.216 0.006 56);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.216 0.006 56);
-  --primary: oklch(0.216 0.006 56);
-  --primary-foreground: oklch(0.985 0.001 106);
-  --secondary: oklch(0.97 0.001 106);
-  --secondary-foreground: oklch(0.293 0.009 56);
-  --muted: oklch(0.97 0.001 106);
-  --muted-foreground: oklch(0.553 0.013 58);
-  --accent: oklch(0.554 0.135 66);
-  --accent-foreground: oklch(0.985 0.001 106);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.923 0.003 48);
-  --input: oklch(0.923 0.003 48);
-  --ring: oklch(0.216 0.006 56);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.985 0.001 106);
-  --sidebar-foreground: oklch(0.216 0.006 56);
-  --sidebar-primary: oklch(0.216 0.006 56);
-  --sidebar-primary-foreground: oklch(0.985 0.001 106);
-  --sidebar-accent: oklch(0.97 0.001 106);
-  --sidebar-accent-foreground: oklch(0.216 0.006 56);
-  --sidebar-border: oklch(0.923 0.003 48);
-  --sidebar-ring: oklch(0.216 0.006 56);
+  --background: #f2f5f0;
+  --foreground: #14261d;
+  --card: #ffffff;
+  --card-foreground: #14261d;
+  --popover: #ffffff;
+  --popover-foreground: #14261d;
+  --primary: #17352a;
+  --primary-foreground: #f4f7f2;
+  --secondary: #e4ebe2;
+  --secondary-foreground: #17352a;
+  --muted: #e4ebe2;
+  --muted-foreground: #4d6156;
+  --accent: #c2165a;
+  --accent-foreground: #ffffff;
+  --blush: #f8d5e0;
+  /* Koyu çam üzerinde okunan açık begonvil */
+  --petal: #ffb3cb;
+  --destructive: #b3261e;
+  --border: #cdd7cc;
+  --input: #8b9c90;
+  --ring: #c2165a;
+  --chart-1: #c2165a;
+  --chart-2: #17352a;
+  --chart-3: #6f8a7b;
+  --chart-4: #f0a3bd;
+  --chart-5: #a9b9ad;
+  --radius: 0.625rem;
+  --sidebar: #f2f5f0;
+  --sidebar-foreground: #14261d;
+  --sidebar-primary: #17352a;
+  --sidebar-primary-foreground: #f4f7f2;
+  --sidebar-accent: #e4ebe2;
+  --sidebar-accent-foreground: #17352a;
+  --sidebar-border: #cdd7cc;
+  --sidebar-ring: #c2165a;
 }
 
 .dark {
@@ -127,73 +133,99 @@
   html {
     @apply font-sans;
   }
-  /* Sticky header (64px) çapa hedeflerini kapatmasın */
+  /* Form alanları: tek yerden yumuşak köşe */
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    border-radius: calc(var(--radius) * 1.4);
+  }
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--blush);
+    color: var(--foreground);
+  }
+  /* Sticky header (72px) çapa hedeflerini kapatmasın */
   [id] {
     scroll-margin-top: 5rem;
   }
 }
 
-/* Hero slider animasyonları */
-@keyframes hero-image-settle {
-  from {
-    transform: scale(1.14);
+/* Sayfa genişliği: tüm mağaza bölümleri aynı kenara hizalanır */
+@utility wrap {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+/* Geçme ek: görselin köşesine oturan parça. İki yanındaki içbükey kavis,
+   parçayı görsele oyulmuş gibi gösterir; bölüm zemini `background` olmalı. */
+@utility joint {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  background: var(--background);
+  border-top-left-radius: 1.125rem;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 1.125rem;
+    height: 1.125rem;
+    background: radial-gradient(circle at 0 0, transparent 1.09rem, var(--background) 1.125rem);
   }
-  to {
-    transform: scale(1);
+  &::before {
+    right: 100%;
+    bottom: 0;
+  }
+  &::after {
+    right: 0;
+    bottom: 100%;
   }
 }
 
-@keyframes hero-image-drift {
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Hero: yeni görsel ek yerinden açılır */
+@keyframes hero-open {
   from {
-    transform: scale(1);
+    clip-path: inset(0 0 0 100%);
   }
   to {
-    transform: scale(1.07);
+    clip-path: inset(0);
   }
 }
 
 @keyframes hero-rise {
   from {
     opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(16px);
   }
 }
 
-@keyframes hero-fade {
-  from {
-    opacity: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .hero-open {
+    animation: hero-open 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  to {
-    opacity: 1;
+  .hero-rise {
+    animation: hero-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
   }
-}
-
-.hero-anim-settle {
-  animation: hero-image-settle 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-anim-drift {
-  animation: hero-image-drift 7s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-anim-title {
-  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-anim-sub {
-  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
-}
-
-.hero-anim-desc {
-  animation: hero-fade 0.9s ease-out 0.35s both;
-}
-
-.hero-anim-cta {
-  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
 }
 
 @media print {
@@ -219,38 +251,5 @@
   }
   table {
     font-size: 11px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-anim-settle,
-  .hero-anim-drift,
-  .hero-anim-title,
-  .hero-anim-sub,
-  .hero-anim-desc,
-  .hero-anim-cta {
-    animation: none !important;
-  }
-}
-
-/* Vitrin (showcase) scroll-reveal animasyonu */
-.reveal {
-  opacity: 0;
-  transform: translateY(32px);
-  transition:
-    opacity 0.7s ease-out,
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

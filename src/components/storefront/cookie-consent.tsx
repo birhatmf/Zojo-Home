@@ -74,7 +74,7 @@ export function CookieConsent() {
       aria-labelledby="cookie-consent-title"
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background shadow-[0_-4px_24px_rgba(0,0,0,0.08)] print:hidden"
     >
-      <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <div className="wrap py-4">
         <h2
           id="cookie-consent-title"
           className="font-heading text-sm font-medium tracking-wide"
@@ -99,21 +99,21 @@ export function CookieConsent() {
               <button
                 type="button"
                 onClick={() => choose(true, true)}
-                className="h-9 rounded-md bg-primary px-5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="h-9 bg-primary px-5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Tümünü Kabul Et
               </button>
               <button
                 type="button"
                 onClick={() => choose(false, false)}
-                className="h-9 rounded-md border border-border px-5 text-xs font-medium transition-colors hover:bg-muted"
+                className="h-9 rounded-2xl border border-border px-5 text-xs font-medium transition-colors hover:bg-muted"
               >
                 Reddet
               </button>
               <button
                 type="button"
                 onClick={() => setView("preferences")}
-                className="h-9 rounded-md px-4 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                className="h-9 px-4 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 Tercihleri Yönet
               </button>
@@ -145,21 +145,21 @@ export function CookieConsent() {
               <button
                 type="button"
                 onClick={() => choose(analytics, marketing)}
-                className="h-9 rounded-md bg-primary px-5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="h-9 bg-primary px-5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Tercihleri Kaydet
               </button>
               <button
                 type="button"
                 onClick={() => choose(true, true)}
-                className="h-9 rounded-md border border-border px-5 text-xs font-medium transition-colors hover:bg-muted"
+                className="h-9 rounded-2xl border border-border px-5 text-xs font-medium transition-colors hover:bg-muted"
               >
                 Tümünü Kabul Et
               </button>
               <button
                 type="button"
                 onClick={() => choose(false, false)}
-                className="h-9 rounded-md px-4 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                className="h-9 px-4 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 Reddet
               </button>
@@ -186,7 +186,7 @@ function ConsentRow({
 }) {
   return (
     <label
-      className={`flex items-start justify-between gap-4 rounded-md border border-border p-3 ${disabled ? "bg-muted/40" : "cursor-pointer"}`}
+      className={`flex items-start justify-between gap-4 border border-border p-3 ${disabled ? "bg-muted/40" : "cursor-pointer"}`}
     >
       <span className="min-w-0">
         <span className="block text-xs font-medium">{title}</span>

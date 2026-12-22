@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 
 export type HeroSlideData = {
   id: string;
@@ -15,203 +15,158 @@ export type HeroSlideData = {
   ctaUrl: string | null;
 };
 
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 7000;
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
+function subscribeReducedMotion(callback: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+/**
+ * Yazı hiçbir zaman fotoğrafın üstüne binmez: yönetici hangi görseli yüklerse
+ * yüklesin başlık okunur kalır. Alt başlık (genelde fiyat), panel ile fotoğrafı
+ * birbirine kilitleyen "ek" parçasının içindedir.
+ */
 export function HeroSlider({ slides }: { slides: HeroSlideData[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  // Kullanıcının açıkça durdurduğu durum (hover/focus'tan bağımsız).
+  const [hovered, setHovered] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
-  const reducedMotion = useRef(false);
-
-  const count = slides.length;
-  const go = useCallback(
-    (next: number) => setIndex(((next % count) + count) % count),
-    [count],
+  const touchStart = useRef<number | null>(null);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION).matches,
+    () => false,
   );
 
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    reducedMotion.current = query.matches;
-    const onChange = (event: MediaQueryListEvent) => {
-      reducedMotion.current = event.matches;
-    };
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
+  const count = slides.length;
+  const slide = slides[index];
+  const playing = count > 1 && !hovered && !userPaused && !reducedMotion;
 
   useEffect(() => {
-    if (count < 2 || paused || userPaused || reducedMotion.current) return;
-
-    // Sekme arka plandayken zamanlayıcı birikmesin
-    const timer = setTimeout(() => go(index + 1), AUTOPLAY_MS);
-
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") clearTimeout(timer);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      if (timer) clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [index, paused, userPaused, count, go]);
-
-  // Klavye ile gezinme (yalnızca slider odaktayken)
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "ArrowLeft") go(index - 1);
-    if (event.key === "ArrowRight") go(index + 1);
-  }
+    if (!playing) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") setIndex((i) => (i + 1) % count);
+    }, AUTOPLAY_MS);
+    return () => clearInterval(timer);
+  }, [playing, index, count]);
 
   return (
     <section
       aria-roledescription="carousel"
       aria-label="Öne çıkanlar"
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-      className="relative h-[72svh] min-h-[440px] w-full overflow-hidden bg-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset focus-visible:outline-none sm:h-[78svh]"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+      className="grid bg-primary text-primary-foreground lg:h-[min(calc(100svh-4.5rem),50rem)] lg:grid-cols-[minmax(0,1fr)_minmax(26rem,32vw)]"
     >
-      {/* Slaytlar */}
-      {slides.map((slide, i) => {
-        const active = i === index;
-        return (
+      <div
+        className="relative aspect-[4/5] max-h-[62svh] w-full overflow-hidden lg:aspect-auto lg:h-full lg:max-h-none"
+        onTouchStart={(event) => {
+          touchStart.current = event.touches[0].clientX;
+        }}
+        onTouchEnd={(event) => {
+          if (touchStart.current === null) return;
+          const delta = event.changedTouches[0].clientX - touchStart.current;
+          touchStart.current = null;
+          if (Math.abs(delta) > 48) setIndex((i) => (i + (delta < 0 ? 1 : -1) + count) % count);
+        }}
+      >
+        {slides.map((item, i) => (
           <div
-            key={slide.id}
-            aria-hidden={!active}
-            className={`absolute inset-0 transition-opacity duration-[900ms] ease-out ${
-              active ? "z-10 opacity-100" : "z-0 opacity-0"
+            key={`${item.id}-${i === index}`}
+            aria-hidden={i !== index}
+            className={`absolute inset-0 ${i === index ? "hero-open z-10" : "z-0"} ${
+              i === index || i === (index - 1 + count) % count ? "" : "invisible"
             }`}
           >
-            <div
-              key={`${slide.id}-${active}`}
-              className={`absolute inset-0 ${active ? "hero-anim-settle" : ""}`}
-            >
-              {!active ? (
-                <div className="hero-anim-drift absolute inset-0">
-                  <SlideImage slide={slide} priority={i === 0} />
-                </div>
-              ) : (
-                <SlideImage slide={slide} priority={i === 0} />
-              )}
-            </div>
-            {/* Okunabilirlik perdesi */}
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/85 via-primary/55 to-primary/15" />
-            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-primary/70 to-transparent" />
+            <Image
+              src={item.imageUrl}
+              alt={i === index ? item.title : ""}
+              fill
+              priority={i === 0}
+              sizes="(min-width: 1024px) 68vw, 100vw"
+              className="object-cover"
+            />
           </div>
-        );
-      })}
-
-      {/* İçerik */}
-      <div className="relative z-20 mx-auto flex h-full max-w-6xl items-center px-4 sm:px-6">
-        <div key={index} className="max-w-2xl">
-          {slides[index].subtitle && (
-            <p className="hero-anim-sub text-xs font-medium tracking-[0.25em] text-accent uppercase">
-              {slides[index].subtitle}
-            </p>
-          )}
-          <h1 className="hero-anim-title mt-4 font-heading text-4xl leading-tight font-medium text-balance text-background sm:text-5xl lg:text-6xl">
-            {slides[index].title}
-          </h1>
-          {slides[index].description && (
-            <p className="hero-anim-desc mt-5 max-w-lg leading-relaxed text-background/75">
-              {slides[index].description}
-            </p>
-          )}
-          {slides[index].ctaLabel && slides[index].ctaUrl && (
-            <div className="hero-anim-cta mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href={slides[index].ctaUrl!}
-                tabIndex={0}
-                className="inline-flex h-11 items-center gap-2 rounded-md bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
-              >
-                {slides[index].ctaLabel}
-                <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          )}
-        </div>
+        ))}
       </div>
 
-      {/* Kontroller */}
-      {count > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={() => go(index - 1)}
-            aria-label="Önceki slayt"
-            className="absolute top-1/2 left-3 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-background/25 bg-primary/40 text-background backdrop-blur-sm transition-colors hover:bg-primary/60 focus-visible:ring-2 focus-visible:ring-accent sm:left-5"
+      <div className="relative z-20 flex flex-col px-4 pt-20 pb-6 sm:px-10 lg:justify-between lg:pt-14 lg:pr-10 lg:pb-8 lg:pl-14">
+        {slide.subtitle && (
+          <p
+            key={`ek-${index}`}
+            className="absolute -top-8 left-4 flex h-16 rounded-2xl items-center bg-accent px-6 font-heading text-3xl font-semibold text-accent-foreground tabular-nums sm:left-10 lg:top-14 lg:-left-24 lg:h-20 lg:min-w-52 lg:px-8 lg:text-4xl"
           >
-            <ChevronLeft aria-hidden="true" className="size-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => go(index + 1)}
-            aria-label="Sonraki slayt"
-            className="absolute top-1/2 right-3 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-background/25 bg-primary/40 text-background backdrop-blur-sm transition-colors hover:bg-primary/60 focus-visible:ring-2 focus-visible:ring-accent sm:right-5"
-          >
-            <ChevronRight aria-hidden="true" className="size-5" />
-          </button>
+            {slide.subtitle}
+          </p>
+        )}
 
-          <div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5">
-            {slides.map((slide, i) => (
-              <button
-                key={`dot-${slide.id}`}
-                type="button"
-                onClick={() => go(i)}
-                aria-label={`${i + 1}. slayta git`}
-                aria-current={i === index}
-                className="group/dot flex min-h-11 items-center px-1"
-              >
-                <span
-                  className={`block h-1.5 rounded-full transition-[width,background-color] duration-500 ${
-                    i === index
-                      ? "w-8 bg-accent"
-                      : "w-3 bg-background/40 group-hover/dot:bg-background/70"
-                  }`}
-                />
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setUserPaused((value) => !value)}
-              aria-label={
-                userPaused
-                  ? "Otomatik oynatmayı başlat"
-                  : "Otomatik oynatmayı duraklat"
-              }
-              className="ml-2 flex size-11 items-center justify-center rounded-full text-background/80 transition-colors hover:bg-background/10 hover:text-background focus-visible:ring-2 focus-visible:ring-accent"
+        <div key={index} aria-live={playing ? "off" : "polite"} className="hero-rise lg:mt-28">
+          <h1 className="font-heading text-5xl leading-[0.95] font-medium sm:text-6xl xl:text-7xl">
+            {slide.title}
+          </h1>
+          {slide.description && (
+            <p className="mt-5 line-clamp-5 max-w-md leading-relaxed whitespace-pre-line text-primary-foreground/80 lg:line-clamp-6">
+              {slide.description.replace(/\s*\n\s*/g, "\n")}
+            </p>
+          )}
+          {slide.ctaLabel && slide.ctaUrl && (
+            <Link
+              href={slide.ctaUrl}
+              className="mt-7 inline-flex rounded-xl min-h-13 items-center gap-3 bg-primary-foreground px-6 py-3 font-semibold text-primary transition-colors hover:bg-petal"
             >
-              {userPaused ? (
-                <Play aria-hidden="true" className="size-4" />
-              ) : (
-                <Pause aria-hidden="true" className="size-4" />
-              )}
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
+              {slide.ctaLabel}
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </Link>
+          )}
+        </div>
 
-function SlideImage({
-  slide,
-  priority,
-}: {
-  slide: HeroSlideData;
-  priority?: boolean;
-}) {
-  return (
-    <Image
-      src={slide.imageUrl}
-      alt=""
-      fill
-      priority={priority}
-      sizes="100vw"
-      className="object-cover"
-    />
+        {count > 1 && (
+          <div className="mt-10 flex items-end gap-2 lg:mt-8 lg:pr-12">
+            <ul className="flex flex-1 gap-2">
+              {slides.map((item, i) => (
+                <li key={item.id} className="w-full max-w-28">
+                  <button
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    aria-label={`${item.title} slaytını göster`}
+                    aria-current={i === index}
+                    className="group block w-full text-left"
+                  >
+                    <span
+                      className={`relative block aspect-[4/3] overflow-hidden rounded-lg transition-opacity ${
+                        i === index ? "" : "opacity-50 group-hover:opacity-100"
+                      }`}
+                    >
+                      <Image src={item.imageUrl} alt="" fill sizes="7rem" className="object-cover" />
+                    </span>
+                    <span
+                      className={`mt-2 block h-1 rounded-full ${i === index ? "bg-petal" : "bg-primary-foreground/25"}`}
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!reducedMotion && (
+              <button
+                type="button"
+                onClick={() => setUserPaused((value) => !value)}
+                aria-label={userPaused ? "Otomatik oynatmayı başlat" : "Otomatik oynatmayı duraklat"}
+                className="flex size-11 shrink-0 items-center justify-center text-primary-foreground/80 hover:text-petal"
+              >
+                {userPaused ? (
+                  <Play aria-hidden="true" className="size-4" />
+                ) : (
+                  <Pause aria-hidden="true" className="size-4" />
+                )}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

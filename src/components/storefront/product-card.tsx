@@ -6,6 +6,7 @@ import { discountPercent, formatPrice } from "@/lib/format";
 export type ProductCardData = {
   slug: string;
   name: string;
+  dimensions: string | null;
   price: string;
   discountPrice: string | null;
   coverImage: { url: string; altText: string | null } | null;
@@ -16,64 +17,62 @@ export function ProductCard({
   product,
   priority,
   headingLevel = "h3",
+  className = "",
+  imageClassName = "aspect-[4/5]",
+  sizes,
 }: {
   product: ProductCardData;
   priority?: boolean;
   headingLevel?: "h2" | "h3";
+  className?: string;
+  imageClassName?: string;
+  sizes?: string;
 }) {
-  const discount =
-    product.discountPrice !== null &&
-    Number(product.discountPrice) > 0 &&
-    Number(product.discountPrice) < Number(product.price)
-      ? product.discountPrice
-      : null;
-  const percent = discount ? discountPercent(product.price, discount) : null;
+  const percent = discountPercent(product.price, product.discountPrice);
   const Heading = headingLevel;
 
   return (
-    <Link
-      href={`/urun/${product.slug}`}
-      className="group block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-    >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-muted">
-        {/* Hover'da hafif yakınlaşma; varsa ikinci görsele yumuşak geçiş */}
-        <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.06]">
+    <Link href={`/urun/${product.slug}`} className={`group flex flex-col ${className}`}>
+      <div className={`relative ${imageClassName}`}>
+        <div
+          className={`absolute inset-0 overflow-hidden rounded-2xl bg-muted`}
+        >
           <SmartImage
             src={product.coverImage?.url}
             alt={product.coverImage?.altText || product.name}
             fallbackLabel={product.name}
             priority={priority}
+            sizes={sizes}
           />
           {product.hoverImage && (
-            <div className="absolute inset-0 opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100">
-              <SmartImage src={product.hoverImage.url} alt="" />
+            <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+              <SmartImage src={product.hoverImage.url} alt="" sizes={sizes} />
             </div>
           )}
         </div>
-        <span className="pointer-events-none absolute inset-x-3 bottom-3 translate-y-2 rounded-md bg-background/95 py-2 text-center text-xs font-medium text-foreground opacity-0 shadow-sm transition-[opacity,transform] duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100">
-          Ürünü İncele
-        </span>
+        {/* İndirim oranı görselin üstüne değil, köşedeki ek boşluğuna oturur */}
+        {percent !== null && (
+          <span className="joint flex h-11 min-w-14 items-center justify-center pt-1.5 pl-2.5 font-heading text-lg font-semibold text-accent">
+            <span className="sr-only">İndirim oranı </span>%{percent}
+          </span>
+        )}
       </div>
-      <div className="pt-3.5">
-        <Heading className="text-sm font-medium text-foreground">{product.name}</Heading>
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          {discount ? (
-            <>
-              {percent !== null && (
-                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">
-                  -%{percent}
-                </span>
-              )}
-              <span className="font-medium text-accent">{formatPrice(discount)}</span>
-              <span className="text-muted-foreground line-through">
-                {formatPrice(product.price)}
-              </span>
-            </>
-          ) : (
-            <span className="text-foreground">{formatPrice(product.price)}</span>
-          )}
-        </p>
-      </div>
+      <Heading className="mt-3 font-heading text-xl leading-tight font-semibold underline-offset-4 group-hover:underline sm:text-[1.375rem]">
+        {product.name}
+      </Heading>
+      {product.dimensions && (
+        <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">{product.dimensions}</p>
+      )}
+      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+        {percent !== null && product.discountPrice ? (
+          <>
+            <span className="font-semibold text-accent">{formatPrice(product.discountPrice)}</span>
+            <s className="text-sm text-muted-foreground">{formatPrice(product.price)}</s>
+          </>
+        ) : (
+          <span className="font-semibold">{formatPrice(product.price)}</span>
+        )}
+      </p>
     </Link>
   );
 }

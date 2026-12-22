@@ -23,6 +23,7 @@ import { OrderEmailResend } from "@/components/admin/order-email-resend";
 import { OrderManagePanel } from "@/components/admin/order-manage-panel";
 import { OrderNotes } from "@/components/admin/order-notes";
 import { PrintButton } from "@/components/admin/print-button";
+import { orderDocumentPath } from "@/lib/orders/document";
 import { CopyIbanButton } from "@/components/storefront/copy-iban-button";
 
 type OrderDetailPageProps = {
@@ -114,6 +115,12 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
           <span className={`inline-block rounded-full border px-3 py-1 text-xs ${ORDER_STATUS_BADGE_CLASSES[order.status]}`}>
             {ORDER_STATUS_LABELS[order.status]}
           </span>
+          <a
+            href={orderDocumentPath(order)}
+            className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium transition-colors hover:bg-secondary print:hidden"
+          >
+            Müşteri belgesi (PDF)
+          </a>
           <PrintButton />
           {admin.role === "ADMIN" && (
             <span className="print:hidden">

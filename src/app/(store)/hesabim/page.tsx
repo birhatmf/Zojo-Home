@@ -28,7 +28,7 @@ export default async function AccountPage() {
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 md:py-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-heading text-3xl font-medium sm:text-4xl">Hesabım</h1>
+          <h1 className="font-heading text-5xl leading-none font-medium sm:text-6xl">Hesabım</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Merhaba {customer.firstName}, siparişlerinizi buradan takip edebilirsiniz.
           </p>
@@ -36,7 +36,7 @@ export default async function AccountPage() {
         <form action={logoutCustomerAction}>
           <button
             type="submit"
-            className="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm transition-colors hover:bg-muted"
+            className="inline-flex h-9 items-center rounded-2xl border border-border px-4 text-sm transition-colors hover:bg-muted"
           >
             Çıkış Yap
           </button>
@@ -46,19 +46,19 @@ export default async function AccountPage() {
       <section className="mt-12">
         <h2 className="font-heading text-xl font-medium">Siparişlerim</h2>
         {orders.length === 0 ? (
-          <div className="mt-4 rounded-md border border-border p-8 text-center">
+          <div className="mt-4 rounded-2xl border border-border p-8 text-center">
             <p className="text-sm text-muted-foreground">
               Henüz bir siparişiniz yok.
             </p>
             <Link
               href="/urunler"
-              className="mt-4 inline-flex h-10 items-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+              className="mt-4 inline-flex rounded-xl h-10 items-center bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
             >
               Ürünleri Keşfet
             </Link>
           </div>
         ) : (
-          <ul className="mt-4 divide-y divide-border border-y border-border">
+          <ul className="mt-4 divide-y divide-rounded-lg border border-y border-border">
             {orders.map((order) => (
               <li key={order.id} className="py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -101,7 +101,12 @@ export default async function AccountPage() {
 
       <section className="mt-14 border-t border-border pt-10">
         <h2 className="font-heading text-xl font-medium">Hesap Bilgileri</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{customer.email}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {customer.email} ·{" "}
+          <Link href="/sifremi-unuttum" className="text-foreground underline underline-offset-4">
+            Şifremi değiştir
+          </Link>
+        </p>
         <div className="mt-6 max-w-lg">
           <CustomerProfileForm
             defaultValues={{

@@ -61,7 +61,7 @@ export function PaymentRetryButton({
         type="button"
         onClick={retry}
         disabled={isPending}
-        className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-8 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+        className="inline-flex rounded-xl h-11 items-center justify-center bg-accent px-8 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
       >
         {isPending ? "Yönlendiriliyor..." : "Tekrar Dene"}
       </button>

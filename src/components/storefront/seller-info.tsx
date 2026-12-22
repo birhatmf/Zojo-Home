@@ -21,7 +21,7 @@ export async function SellerInfo() {
   if (rows.length === 0) return null;
 
   return (
-    <div className="mt-8 rounded-md border border-border bg-card p-5">
+    <div className="mt-8 rounded-2xl border border-border bg-card p-5">
       <p className="text-xs font-medium tracking-wide text-foreground uppercase">
         Satıcı Bilgileri
       </p>

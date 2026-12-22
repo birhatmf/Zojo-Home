@@ -8,7 +8,7 @@ import {
 } from "@/app/(store)/hesabim/actions";
 
 const inputClass =
-  "w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring";
+  "w-full border border-input bg-card px-3 py-2.5 text-sm outline-none focus:border-ring";
 
 export function CustomerProfileForm({
   defaultValues,
@@ -75,7 +75,7 @@ export function CustomerProfileForm({
       {state?.error && (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          className=" border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
           {state.error}
         </p>
@@ -84,7 +84,7 @@ export function CustomerProfileForm({
       <button
         type="submit"
         disabled={isPending}
-        className="h-10 rounded-md border border-border px-5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
+        className="rounded-xl h-10 border border-border px-5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
       >
         {isPending ? "Kaydediliyor..." : "Bilgileri Kaydet"}
       </button>

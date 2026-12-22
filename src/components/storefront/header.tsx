@@ -1,13 +1,12 @@
 import { logoutCustomerAction } from "@/app/(store)/hesabim/actions";
 import { HeaderBar } from "@/components/storefront/header-bar";
 import { getVerifiedCustomer } from "@/lib/customer-auth";
-import { whatsappUrl } from "@/lib/format";
 import { getSiteSettings } from "@/lib/settings";
 import { getStorefrontTexts } from "@/lib/storefront-text";
 import { getActiveCategories } from "@/services/catalog.service";
 import { getHeaderLinks } from "@/services/content.service";
 
-export async function Header({ overlay = false }: { overlay?: boolean }) {
+export async function Header() {
   const [settings, categories, headerLinks, texts, customer] = await Promise.all([
     getSiteSettings(),
     getActiveCategories(),
@@ -17,9 +16,6 @@ export async function Header({ overlay = false }: { overlay?: boolean }) {
   ]);
 
   const siteName = settings.siteShortName || settings.siteName || "Pink Home";
-  const waLink = settings.whatsapp
-    ? whatsappUrl(settings.whatsapp, "Merhaba, ürünleriniz hakkında bilgi almak istiyorum.")
-    : null;
 
   // Yönetim panelinden link tanımlanmamışsa CMS metinleriyle varsayılan menü.
   const defaultLinks = [
@@ -39,8 +35,6 @@ export async function Header({ overlay = false }: { overlay?: boolean }) {
           : defaultLinks
       }
       categories={categories.map((c) => ({ name: c.name, slug: c.slug }))}
-      waLink={waLink}
-      overlay={overlay}
       customerName={customer?.firstName ?? null}
       customerEmail={customer?.email ?? null}
       logoutAction={customer ? logoutCustomerAction : undefined}
@@ -48,7 +42,6 @@ export async function Header({ overlay = false }: { overlay?: boolean }) {
         categories: texts["navbar.categories"],
         cart: texts["navbar.cart"],
         openMenu: texts["navbar.openMenu"],
-        whatsapp: texts["navbar.whatsapp"],
       }}
     />
   );

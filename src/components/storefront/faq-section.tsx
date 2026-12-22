@@ -32,26 +32,26 @@ export async function FaqSection() {
   };
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 md:py-24">
+    <section className="wrap grid gap-x-16 gap-y-8 py-16 lg:grid-cols-[5fr_7fr] lg:py-28">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }}
       />
-      <h2 className="font-heading text-2xl font-medium sm:text-3xl">
+      <h2 className="font-heading text-4xl leading-none font-medium sm:text-5xl">
         {texts["homepage.faqHeading"]}
       </h2>
 
-      <div className="mt-8 border-t border-border">
+      <div className="border-t border-foreground">
         {items.map((item) => (
           <details key={item.question} className="group border-b border-border">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               {item.question}
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                className="size-5 shrink-0 transition-transform duration-200 group-open:rotate-180"
               />
             </summary>
-            <p className="pb-4 text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-2xl pb-6 leading-relaxed text-muted-foreground">
               {item.answer}
             </p>
           </details>

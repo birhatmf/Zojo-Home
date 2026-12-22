@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIn, LogOut, MessageCircle, Search, ShoppingBag, User, UserPlus } from "lucide-react";
+import { ArrowLeft, LogIn, LogOut, Search, User, UserPlus } from "lucide-react";
 
 import { MobileNav } from "@/components/storefront/mobile-nav";
-import { CartBadge } from "@/components/storefront/cart-badge";
+import { CartDrawer } from "@/components/storefront/cart-drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,9 +22,6 @@ type HeaderBarProps = {
   logoUrl?: string;
   links: { label: string; href: string }[];
   categories: { name: string; slug: string }[];
-  waLink: string | null;
-  // Slider üzerinde şeffaf başlangıç; kaydırınca katı hale döner
-  overlay?: boolean;
   // Giriş yapmış müşterinin adı; null ise menüde Giriş Yap + Üye Ol gösterilir.
   customerName?: string | null;
   // Giriş yapmış müşterinin e-postası (menü başlığında gösterilir).
@@ -36,11 +32,11 @@ type HeaderBarProps = {
     categories: string;
     cart: string;
     openMenu: string;
-    whatsapp: string;
   };
 };
 
-const SCROLL_THRESHOLD = 32;
+const iconButton =
+  "relative inline-flex size-11 items-center justify-center transition-colors hover:text-accent";
 
 export function HeaderBar({
   siteName,
@@ -48,134 +44,113 @@ export function HeaderBar({
   logoUrl,
   links,
   categories,
-  waLink,
-  overlay = false,
   customerName = null,
   customerEmail = null,
   logoutAction,
   texts,
 }: HeaderBarProps) {
-  const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
 
-  // Şeffaflık yalnızca slider'ın bulunduğu ana sayfada anlamlıdır
-  const overlayActive = overlay && pathname === "/";
+  const logo = (
+    <Link href="/" aria-label={siteTitle} className="shrink-0 font-heading text-2xl font-semibold">
+      {logoUrl ? (
+        <Image
+          src={logoUrl}
+          alt={siteTitle}
+          width={192}
+          height={48}
+          className="h-11 w-auto object-contain lg:h-12"
+        />
+      ) : (
+        siteName
+      )}
+    </Link>
+  );
 
-  useEffect(() => {
-    if (!overlayActive) return;
-    const onScroll = () => setScrolled(window.scrollY > SCROLL_THRESHOLD);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [overlayActive]);
-
-  const light = overlayActive && !scrolled;
-
-  const surfaceClass = light
-    ? "border-transparent bg-transparent backdrop-blur-none"
-    : "border-border bg-background/95 backdrop-blur-sm";
-
-  const textClass = light
-    ? "text-background"
-    : "text-foreground";
-
-  return (
-    <header
-      className={`sticky top-0 z-40 border-b transition-colors duration-300 ${surfaceClass}`}
-      data-overlay={light ? "true" : undefined}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-2">
-          <MobileNav
-            siteName={siteName}
-            links={links}
-            categories={categories}
-            light={light}
-            customerName={customerName}
-            texts={{
-              categories: texts?.categories ?? "Kategoriler",
-              openMenu: texts?.openMenu ?? "Menüyü aç",
-            }}
-          />
+  // Ödeme adımında dikkat dağıtan menü yerine yalnızca geri dönüş kalır.
+  if (pathname === "/siparis") {
+    return (
+      <header className="border-b border-border">
+        <div className="wrap flex h-18 items-center justify-between gap-4">
+          {logo}
           <Link
-            href="/"
-            aria-label={siteTitle}
-            className={`font-heading text-xl font-medium tracking-[0.18em] uppercase ${textClass} transition-colors`}
+            href="/sepet"
+            className="inline-flex h-11 items-center gap-2 text-sm font-medium transition-colors hover:text-accent"
           >
-            {logoUrl ? (
-              <Image
-                src={logoUrl}
-                alt={siteTitle}
-                width={192}
-                height={48}
-                className={`h-12 w-auto object-contain transition-[filter] duration-300 ${
-                  light ? "brightness-0 invert" : ""
-                }`}
-              />
-            ) : (
-              siteName
-            )}
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Sepete dön
           </Link>
         </div>
+      </header>
+    );
+  }
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Ana menü">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`text-sm transition-colors ${
-                light
-                  ? "text-background/85 hover:text-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <div className="wrap flex h-18 items-center gap-2 lg:gap-10">
+        <MobileNav
+          siteName={siteName}
+          links={links}
+          categories={categories}
+          customerName={customerName}
+          texts={{
+            categories: texts?.categories ?? "Kategoriler",
+            openMenu: texts?.openMenu ?? "Menüyü aç",
+          }}
+        />
+        {logo}
+
+        <nav className="hidden flex-1 items-center gap-7 lg:flex" aria-label="Ana menü">
+          {links.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`border-b-2 py-1 text-[0.9375rem] font-medium transition-colors ${
+                  active ? "border-accent" : "border-transparent hover:border-foreground"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-1">
-          {waLink && (
-            <a
-              href={waLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={texts?.whatsapp ?? "WhatsApp ile iletişime geç"}
-              className={`inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${
-                light ? "text-background" : "text-muted-foreground"
-              }`}
-            >
-              <MessageCircle className="size-5" />
-            </a>
-          )}
-          <Link
-            href="/urunler"
-            aria-label="Ürün ara"
-            className={`inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${
-              light ? "text-background" : "text-muted-foreground"
-            }`}
-          >
-            <Search className="size-5" />
+        <div className="-mr-2 ml-auto flex items-center">
+          <form action="/urunler" role="search" className="relative mr-2 hidden xl:block">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              name="q"
+              maxLength={100}
+              aria-label="Ürün ara"
+              placeholder="Masa, köşe takımı, 200 cm"
+              className="rounded-xl h-11 w-64 bg-secondary pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
+            />
+          </form>
+          <Link href="/urunler" aria-label="Ürün ara" className={`${iconButton} xl:hidden`}>
+            <Search aria-hidden="true" className="size-5" />
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 aria-label={customerName ? "Hesap menüsü" : "Giriş yap veya üye ol"}
-                className={`inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${
-                  light ? "text-background" : "text-muted-foreground"
-                }`}
+                className={`${iconButton} max-sm:hidden`}
               >
-                <User className="size-5" />
+                <User aria-hidden="true" className="size-5" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent align="end">
               {customerName ? (
                 <>
                   <DropdownMenuLabel className="truncate">
-                    <span className="block font-medium text-foreground">
-                      {customerName}
-                    </span>
+                    <span className="block font-medium text-foreground">{customerName}</span>
                     {customerEmail && <span className="truncate">{customerEmail}</span>}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
@@ -214,16 +189,7 @@ export function HeaderBar({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Link
-            href="/sepet"
-            aria-label={texts?.cart ?? "Sepet"}
-            className={`relative inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${
-              light ? "text-background" : "text-muted-foreground"
-            }`}
-          >
-            <ShoppingBag className="size-5" />
-            <CartBadge />
-          </Link>
+          <CartDrawer label={texts?.cart ?? "Sepet"} className={iconButton} />
         </div>
       </div>
     </header>

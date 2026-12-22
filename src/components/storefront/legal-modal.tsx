@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from "react";
 
+import { fillContract, type ContractData } from "@/lib/legal-fill";
+
 type LegalModalProps = {
   slug: string;
   label: string;
   /** Sözleşme metninin başında gösterilecek canlı sipariş özeti. */
   summary?: React.ReactNode;
+  /** Metindeki [köşeli] alanları dolduran sipariş bilgisi. */
+  contract?: ContractData;
 };
 
-export function LegalModal({ slug, label, summary }: LegalModalProps) {
+export function LegalModal({ slug, label, summary, contract }: LegalModalProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(label);
   const [html, setHtml] = useState<string | null>(null);
@@ -73,15 +77,15 @@ export function LegalModal({ slug, label, summary }: LegalModalProps) {
             if (event.target === event.currentTarget) setOpen(false);
           }}
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-t-lg bg-background shadow-xl sm:rounded-lg">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-t-3xl bg-background shadow-xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-              <h2 id="legal-modal-title" className="font-heading text-base font-medium">
+              <h2 id="legal-modal-title" className="font-heading text-2xl font-medium">
                 {title}
               </h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="shrink-0 rounded-md border border-border px-3 py-1 text-xs transition-colors hover:bg-muted"
+                className="shrink-0 rounded-lg border border-border px-3 py-1 text-xs transition-colors hover:bg-muted"
               >
                 Kapat
               </button>
@@ -89,8 +93,8 @@ export function LegalModal({ slug, label, summary }: LegalModalProps) {
 
             <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
               {summary && (
-                <div className="mb-5 rounded-md border border-border bg-secondary/50 p-4">
-                  <p className="text-xs font-medium tracking-wide uppercase text-muted-foreground">
+                <div className="mb-5 rounded-2xl border border-border bg-secondary/50 p-4">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Sipariş Özeti
                   </p>
                   <div className="mt-2 text-sm">{summary}</div>
@@ -104,7 +108,7 @@ export function LegalModal({ slug, label, summary }: LegalModalProps) {
               {html !== null && (
                 <div
                   className="cms-content space-y-3 text-sm leading-relaxed text-muted-foreground [&_a]:text-accent [&_a]:underline-offset-4 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-medium [&_h2]:text-foreground [&_h3]:font-heading [&_h3]:text-base [&_h3]:font-medium [&_h3]:text-foreground [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
-                  dangerouslySetInnerHTML={{ __html: html }}
+                  dangerouslySetInnerHTML={{ __html: contract ? fillContract(html, contract) : html }}
                 />
               )}
             </div>
@@ -113,7 +117,7 @@ export function LegalModal({ slug, label, summary }: LegalModalProps) {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="h-10 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                className="rounded-xl h-10 w-full bg-primary text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Okudum, Kapat
               </button>

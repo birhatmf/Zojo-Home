@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CreditCard, Landmark } from "lucide-react";
 import { clearCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
+import type { ContractData } from "@/lib/legal-fill";
+import { displayName } from "@/lib/product";
+import { PROVINCES } from "@/lib/provinces";
 import type { StorefrontTextKey } from "@/lib/storefront-text";
 import { effectivePrice, useCartProducts } from "@/lib/use-cart-products";
 import { LegalModal } from "@/components/storefront/legal-modal";
@@ -166,7 +170,7 @@ export function CheckoutForm({
         </p>
         <Link
           href="/sepet"
-          className="mt-6 inline-flex h-11 items-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+          className="mt-6 inline-flex rounded-xl h-11 items-center bg-primary px-8 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
         >
           Sepete Dön
         </Link>
@@ -183,7 +187,7 @@ export function CheckoutForm({
         </p>
         <Link
           href="/urunler"
-          className="mt-6 inline-flex h-11 items-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+          className="mt-6 inline-flex rounded-xl h-11 items-center bg-primary px-8 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
         >
           Ürünleri Keşfet
         </Link>
@@ -235,6 +239,32 @@ export function CheckoutForm({
     </>
   );
 
+  // Sözleşme penceresindeki [köşeli] alanlar formdaki bilgilerle dolar.
+  const contract: ContractData = {
+    orderNumber: "Sipariş onayında verilir",
+    date: new Date().toLocaleDateString("tr-TR"),
+    buyerName: `${form.customerFirstName} ${form.customerLastName}`.trim(),
+    address: [form.address, [form.district, form.city].filter(Boolean).join(" / ")]
+      .filter(Boolean)
+      .join(", "),
+    phone: form.phone,
+    email: form.email,
+    items: activeItems.map((item) => {
+      const product = productMap.get(item.productId)!;
+      return {
+        name: displayName(product.name),
+        quantity: item.quantity,
+        unitPrice: formatPrice(effectivePrice(product)),
+        details: [product.material, product.dimensions].filter(Boolean).join(", "),
+        productionTime: product.productionTime ?? "",
+      };
+    }),
+    subtotal: formatPrice(total),
+    total: formatPrice(total),
+    paymentMethod: form.paymentMethod === "CARD" ? "Kredi kartı (3D Secure)" : "Havale / EFT",
+    kvkkUrl: "/kvkk",
+  };
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
@@ -262,6 +292,10 @@ export function CheckoutForm({
       if (!response.ok) {
         setFieldErrors(data.fieldErrors ?? {});
         setFormError(data.error ?? "Sipariş oluşturulamadı. Lütfen tekrar deneyin.");
+        // Hatalı alan ekran dışında kalabilir; müşteriyi oraya götür.
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLElement>("[data-field-error]")?.scrollIntoView({ block: "center" }),
+        );
         return;
       }
 
@@ -282,12 +316,15 @@ export function CheckoutForm({
     }
   }
 
+  // 16px yazı: iOS alan seçilince sayfayı yakınlaştırmasın.
   const inputClass = (name: keyof FormState) =>
-    fieldErrors[name] ? "border-destructive" : undefined;
+    `w-full border bg-card px-3.5 py-3 text-base outline-none focus:border-ring focus:ring-1 focus:ring-ring ${
+      fieldErrors[name] ? "border-destructive" : "border-input"
+    }`;
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-secondary/40 px-4 py-3 text-sm">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
         {customer ? (
           <>
             <span className="text-muted-foreground">
@@ -321,16 +358,16 @@ export function CheckoutForm({
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="space-y-10">
+      <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_27rem] lg:gap-16">
+      <div className="space-y-12">
         <fieldset>
-          <legend className="font-heading text-lg font-medium">{texts?.["checkout.contactHeading"] ?? "İletişim Bilgileri"}</legend>
+          <legend className="font-heading text-3xl font-medium">{texts?.["checkout.contactHeading"] ?? "İletişim Bilgileri"}</legend>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Ad *" error={fieldErrors.customerFirstName}>
               <input
                 required
                 autoComplete="given-name"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("customerFirstName") ?? ""}`}
+                className={inputClass("customerFirstName")}
                 value={form.customerFirstName}
                 onChange={(event) => update("customerFirstName", event.target.value)}
               />
@@ -339,7 +376,7 @@ export function CheckoutForm({
               <input
                 required
                 autoComplete="family-name"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("customerLastName") ?? ""}`}
+                className={inputClass("customerLastName")}
                 value={form.customerLastName}
                 onChange={(event) => update("customerLastName", event.target.value)}
               />
@@ -351,17 +388,17 @@ export function CheckoutForm({
                 inputMode="tel"
                 placeholder="05xx xxx xx xx"
                 autoComplete="tel"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("phone") ?? ""}`}
+                className={inputClass("phone")}
                 value={form.phone}
                 onChange={(event) => update("phone", event.target.value)}
               />
             </Field>
-            <Field label="E-posta" error={fieldErrors.email}>
+            <Field label="E-posta *" error={fieldErrors.email}>
               <input
                 type="email"
                 autoComplete="email"
                 required
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("email") ?? ""}`}
+                className={inputClass("email")}
                 value={form.email}
                 onChange={(event) => update("email", event.target.value)}
               />
@@ -370,22 +407,28 @@ export function CheckoutForm({
         </fieldset>
 
         <fieldset>
-          <legend className="font-heading text-lg font-medium">{texts?.["checkout.deliveryHeading"] ?? "Teslimat Adresi"}</legend>
+          <legend className="font-heading text-3xl font-medium">{texts?.["checkout.deliveryHeading"] ?? "Teslimat Adresi"}</legend>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="İl *" error={fieldErrors.city}>
               <input
                 required
                 autoComplete="address-level1"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("city") ?? ""}`}
+                list="iller"
+                className={inputClass("city")}
                 value={form.city}
                 onChange={(event) => update("city", event.target.value)}
               />
             </Field>
+            <datalist id="iller">
+              {PROVINCES.map((province) => (
+                <option key={province} value={province} />
+              ))}
+            </datalist>
             <Field label="İlçe *" error={fieldErrors.district}>
               <input
                 required
                 autoComplete="address-level2"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("district") ?? ""}`}
+                className={inputClass("district")}
                 value={form.district}
                 onChange={(event) => update("district", event.target.value)}
               />
@@ -397,20 +440,24 @@ export function CheckoutForm({
                 required
                 rows={3}
                 autoComplete="street-address"
-                className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("address") ?? ""}`}
+                className={`resize-y ${inputClass("address")}`}
                 value={form.address}
                 onChange={(event) => update("address", event.target.value)}
               />
             </Field>
           </div>
-          <div className="mt-4 sm:max-w-[240px]">
-            <Field label="Posta Kodu (opsiyonel)" error={fieldErrors.postalCode}>
+          <Optional
+            label="Posta kodu veya sipariş notu ekle"
+            forceOpen={Boolean(fieldErrors.postalCode || fieldErrors.note)}
+          >
+          <div className="sm:max-w-[240px]">
+            <Field label="Posta Kodu" error={fieldErrors.postalCode}>
               <input
                 inputMode="numeric"
                 maxLength={5}
                 autoComplete="postal-code"
                 placeholder="34000"
-                className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("postalCode") ?? ""}`}
+                className={inputClass("postalCode")}
                 value={form.postalCode}
                 onChange={(event) =>
                   update("postalCode", event.target.value.replace(/\D/g, ""))
@@ -419,21 +466,22 @@ export function CheckoutForm({
             </Field>
           </div>
           <div className="mt-4">
-            <Field label="Sipariş Notu (opsiyonel)" error={fieldErrors.note}>
+            <Field label="Sipariş Notu" error={fieldErrors.note}>
               <textarea
                 rows={2}
-                className="w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring"
+                className={`resize-y ${inputClass("note")}`}
                 value={form.note}
                 onChange={(event) => update("note", event.target.value)}
               />
             </Field>
           </div>
+          </Optional>
         </fieldset>
 
         <fieldset>
-          <legend className="font-heading text-lg font-medium">{texts?.["checkout.invoiceHeading"] ?? "Fatura Bilgileri"}</legend>
+          <legend className="font-heading text-3xl font-medium">{texts?.["checkout.invoiceHeading"] ?? "Fatura Bilgileri"}</legend>
 
-          <div className="mt-4 inline-flex rounded-md border border-border p-1" role="group" aria-label="Fatura türü">
+          <div className="mt-4 inline-flex rounded-xl border border-input bg-card p-1" role="group" aria-label="Fatura türü">
             {(
               [
                 { value: "INDIVIDUAL", label: "Bireysel" },
@@ -445,7 +493,7 @@ export function CheckoutForm({
                 type="button"
                 aria-pressed={form.invoiceType === option.value}
                 onClick={() => update("invoiceType", option.value)}
-                className={`rounded px-4 py-1.5 text-sm transition-colors ${
+                className={`rounded-lg px-5 py-2.5 font-medium transition-colors ${
                   form.invoiceType === option.value
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -457,25 +505,12 @@ export function CheckoutForm({
           </div>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {form.invoiceType === "INDIVIDUAL" ? (
-              <Field label="T.C. Kimlik No (opsiyonel)" error={fieldErrors.tcNumber}>
-                <input
-                  inputMode="numeric"
-                  maxLength={11}
-                  autoComplete="off"
-                  className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("tcNumber") ?? ""}`}
-                  value={form.tcNumber}
-                  onChange={(event) =>
-                    update("tcNumber", event.target.value.replace(/\D/g, ""))
-                  }
-                />
-              </Field>
-            ) : (
+            {form.invoiceType === "CORPORATE" && (
               <>
                 <Field label="Şirket Ünvanı *" error={fieldErrors.companyName}>
                   <input
                     required
-                    className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("companyName") ?? ""}`}
+                    className={inputClass("companyName")}
                     value={form.companyName}
                     onChange={(event) => update("companyName", event.target.value)}
                   />
@@ -483,7 +518,7 @@ export function CheckoutForm({
                 <Field label="Vergi Dairesi *" error={fieldErrors.taxOffice}>
                   <input
                     required
-                    className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("taxOffice") ?? ""}`}
+                    className={inputClass("taxOffice")}
                     value={form.taxOffice}
                     onChange={(event) => update("taxOffice", event.target.value)}
                   />
@@ -493,7 +528,7 @@ export function CheckoutForm({
                     required
                     inputMode="numeric"
                     maxLength={11}
-                    className={`w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("taxNumber") ?? ""}`}
+                    className={inputClass("taxNumber")}
                     value={form.taxNumber}
                     onChange={(event) =>
                       update("taxNumber", event.target.value.replace(/\D/g, ""))
@@ -503,31 +538,57 @@ export function CheckoutForm({
               </>
             )}
           </div>
-          <div className="mt-4">
+          {form.invoiceType === "INDIVIDUAL" && (
+            <div className="mt-4 sm:max-w-[320px]">
+              <Field label="T.C. Kimlik No *" error={fieldErrors.tcNumber}>
+                <input
+                  required
+                  minLength={11}
+                  inputMode="numeric"
+                  maxLength={11}
+                  autoComplete="off"
+                  className={inputClass("tcNumber")}
+                  value={form.tcNumber}
+                  onChange={(event) =>
+                    update("tcNumber", event.target.value.replace(/\D/g, ""))
+                  }
+                />
+              </Field>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Faturanızı kesebilmemiz için gerekli, başka bir amaçla kullanılmaz.
+              </p>
+            </div>
+          )}
+          <Optional
+            label="Fatura adresim farklı"
+            forceOpen={Boolean(fieldErrors.invoiceAddress)}
+          >
+          <div>
             <Field
-              label="Fatura Adresi (opsiyonel — boş bırakılırsa teslimat adresi kullanılır)"
+              label="Fatura Adresi"
               error={fieldErrors.invoiceAddress}
             >
               <textarea
                 rows={2}
-                className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring ${inputClass("invoiceAddress") ?? ""}`}
+                className={`resize-y ${inputClass("invoiceAddress")}`}
                 value={form.invoiceAddress}
                 onChange={(event) => update("invoiceAddress", event.target.value)}
               />
             </Field>
           </div>
+          </Optional>
         </fieldset>
 
         {orderNotes.length > 0 && (
           <fieldset>
-            <legend className="font-heading text-lg font-medium">{texts?.["checkout.notesHeading"] ?? "Sipariş Maddeleri"}</legend>
+            <legend className="font-heading text-3xl font-medium">{texts?.["checkout.notesHeading"] ?? "Sipariş Maddeleri"}</legend>
             <p className="mt-2 text-sm text-muted-foreground">
               {texts?.["checkout.notesHint"] ?? "Sipariş sürecinize dair bilmeniz gereken maddeler:"}
             </p>
-            <ul className="mt-3 space-y-2 rounded-md border border-border bg-card p-4">
+            <ul className="mt-4 space-y-2.5 border-t border-foreground pt-4">
               {orderNotes.map((note) => (
-                <li key={note} className="flex items-start gap-2.5 text-sm">
-                  <span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" />
+                <li key={note} className="flex items-start gap-3">
+                  <span aria-hidden="true" className="mt-2 size-2 shrink-0 bg-accent" />
                   <span>{note}</span>
                 </li>
               ))}
@@ -536,7 +597,7 @@ export function CheckoutForm({
         )}
 
         {formError && (
-          <div role="alert" className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          <div role="alert" className="flex items-start gap-2.5 border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{formError}</span>
           </div>
@@ -547,19 +608,24 @@ export function CheckoutForm({
         {/* Ödeme yöntemi + buton + yasal onaylar tek panelde: kaydırmadan
             hepsi bir arada görünür. */}
         <div className="lg:sticky lg:top-24">
-          <div className="rounded-lg border border-border bg-background">
-            <div className="p-5">
-              <h2 className="font-heading text-lg font-medium">{texts?.["checkout.summary"] ?? "Sipariş Özeti"}</h2>
+          <div className="rounded-3xl bg-secondary">
+            <div className="p-5 lg:p-7">
+              <h2 className="font-heading text-3xl font-medium">{texts?.["checkout.summary"] ?? "Sipariş Özeti"}</h2>
               <ul className="mt-3 divide-y divide-border border-y border-border">
                 {activeItems.map((item) => {
                   const product = productMap.get(item.productId)!;
                   return (
-                    <li key={item.productId} className="flex items-start justify-between gap-4 py-2.5 text-sm">
-                      <span>
-                        {product.name}
-                        <span className="block text-xs text-muted-foreground">{item.quantity} adet</span>
+                    <li key={item.productId} className="flex items-center gap-4 py-3">
+                      <span className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+                        {product.imageUrl && (
+                          <Image src={product.imageUrl} alt="" fill sizes="4rem" className="object-cover" />
+                        )}
                       </span>
-                      <span className="shrink-0 font-medium">
+                      <span className="min-w-0 flex-1 font-medium">
+                        {displayName(product.name)}
+                        <span className="block text-sm font-normal text-muted-foreground">{item.quantity} adet</span>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">
                         {formatPrice(effectivePrice(product) * item.quantity)}
                       </span>
                     </li>
@@ -568,10 +634,10 @@ export function CheckoutForm({
               </ul>
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-sm font-medium">{texts?.["cart.total"] ?? "Toplam"}</span>
-                <span className="font-heading text-xl">{formatPrice(total)}</span>
+                <span className="font-heading text-3xl font-semibold tabular-nums">{formatPrice(total)}</span>
               </div>
 
-              <p className="mt-5 mb-2 text-sm font-medium">
+              <p className="mt-6 mb-3 font-medium">
                 {texts?.["checkout.paymentHeading"] ?? "Ödeme Yöntemi"}
               </p>
               <div className={`grid gap-2 ${cardPaymentEnabled ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -603,8 +669,8 @@ export function CheckoutForm({
                   return (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer items-start gap-2 rounded-md border p-2.5 text-xs transition-colors ${
-                        selected ? "border-accent bg-accent/5" : "border-border hover:bg-muted/40"
+                      className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3.5 text-sm transition-colors ${
+                        selected ? "border-accent bg-card ring-1 ring-accent" : "border-input hover:bg-card"
                       }`}
                     >
                       <input
@@ -613,7 +679,7 @@ export function CheckoutForm({
                         value={option.value}
                         checked={selected}
                         onChange={() => update("paymentMethod", option.value)}
-                        className="mt-0.5 size-3.5 accent-accent"
+                        className="mt-0.5 size-4 accent-accent"
                       />
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5 font-medium">
@@ -629,10 +695,60 @@ export function CheckoutForm({
                 })}
               </div>
 
+              {/* Zorunlu onaylar düğmeden önce gelir; müşteri düğmeye basınca hata almaz. */}
+              <div className="mt-6 border-t border-foreground pt-5">
+                <p className="mb-3 font-medium">
+                  {texts?.["checkout.legalHeading"] ?? "Yasal Onaylar"}
+                </p>
+                <div className="space-y-1">
+                  {legalLinks.map((legal) => (
+                    <label key={legal.name} className="flex cursor-pointer items-start gap-3 py-1.5 text-sm">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={form[legal.name]}
+                        onChange={(event) => update(legal.name, event.target.checked)}
+                        className="mt-0.5 size-5 shrink-0 accent-accent"
+                      />
+                      <span className="text-muted-foreground">
+                        <LegalModal
+                        slug={legal.slug}
+                        label={legal.label}
+                        summary={summary}
+                        contract={contract}
+                      />{" "}
+                        {texts?.["checkout.acceptSuffix"] ?? "okudum ve kabul ediyorum."}{" "}
+                        <Link
+                          href={legal.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="whitespace-nowrap text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                        >
+                          (yeni sekmede aç)
+                        </Link>
+                      </span>
+                    </label>
+                  ))}
+
+                  <label className="flex cursor-pointer items-start gap-3 border-t border-border pt-3 pb-1 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={form.acceptMarketing}
+                      onChange={(event) => update("acceptMarketing", event.target.checked)}
+                      className="mt-0.5 size-5 shrink-0 accent-accent"
+                    />
+                    <span className="text-muted-foreground">
+                      {texts?.["checkout.acceptMarketing"] ??
+                        "Kampanya, indirim ve yeni ürünler hakkında e-posta/SMS ile bilgilendirilmek istiyorum. (Opsiyonel)"}
+                    </span>
+                  </label>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={isPending || isLoading || total === 0}
-                className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-md bg-accent text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                className="mt-5 inline-flex rounded-xl h-14 w-full items-center justify-center bg-accent text-lg font-semibold text-accent-foreground transition-colors hover:bg-primary disabled:pointer-events-none disabled:opacity-50"
               >
                 {isPending
                   ? "İşleniyor..."
@@ -641,58 +757,13 @@ export function CheckoutForm({
                     : texts?.["checkout.submit"] ?? "Sipariş Talebi Oluştur"}
               </button>
 
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                 {form.paymentMethod === "CARD"
                   ? texts?.["checkout.cardNote"] ??
                     "Kart bilgileriniz Nkolay'ın güvenli ödeme sayfasında girilir; sitemizde saklanmaz."
                   : texts?.["checkout.noOnlinePayment"] ??
                     "Havale/EFT seçeneğinde sipariş onayından sonra hesap bilgileri iletilir."}
               </p>
-            </div>
-
-            {/* Yasal onaylar — butonun hemen altında, kaydırmadan erişilebilir. */}
-            <div className="border-t border-border bg-muted/20 p-4">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                {texts?.["checkout.legalHeading"] ?? "Yasal Onaylar"}
-              </p>
-              <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
-                {legalLinks.map((legal) => (
-                  <label key={legal.name} className="flex cursor-pointer items-start gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={form[legal.name]}
-                      onChange={(event) => update(legal.name, event.target.checked)}
-                      className="mt-0.5 size-3.5 shrink-0 accent-accent"
-                    />
-                    <span className="text-muted-foreground">
-                      <LegalModal slug={legal.slug} label={legal.label} summary={summary} />{" "}
-                      {texts?.["checkout.acceptSuffix"] ?? "okudum ve kabul ediyorum."}{" "}
-                      <Link
-                        href={legal.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="whitespace-nowrap text-[11px] text-muted-foreground/70 underline underline-offset-4 hover:text-foreground"
-                      >
-                        (yeni sekmede aç)
-                      </Link>
-                    </span>
-                  </label>
-                ))}
-
-                <label className="flex cursor-pointer items-start gap-2 border-t border-border pt-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={form.acceptMarketing}
-                    onChange={(event) => update("acceptMarketing", event.target.checked)}
-                    className="mt-0.5 size-3.5 shrink-0 accent-accent"
-                  />
-                  <span className="text-muted-foreground">
-                    {texts?.["checkout.acceptMarketing"] ??
-                      "Kampanya, indirim ve yeni ürünler hakkında e-posta/SMS ile bilgilendirilmek istiyorum. (Opsiyonel)"}
-                  </span>
-                </label>
-              </div>
             </div>
           </div>
         </div>
@@ -712,10 +783,30 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm text-muted-foreground">{label}</span>
+    <label className="block" data-field-error={error ? "" : undefined}>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
       {children}
-      {error && <span className="mt-1.5 block text-xs text-destructive">{error}</span>}
+      {error && <span role="alert" className="mt-1.5 block text-sm text-destructive">{error}</span>}
     </label>
+  );
+}
+
+/** İsteğe bağlı alanlar kapalı gelir; sunucu hatası varsa açılır. */
+function Optional({
+  label,
+  forceOpen,
+  children,
+}: {
+  label: string;
+  forceOpen: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open={forceOpen || undefined} className="mt-4">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-4 hover:text-accent">
+        {label}
+      </summary>
+      <div className="pt-3">{children}</div>
+    </details>
   );
 }

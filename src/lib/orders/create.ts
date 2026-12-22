@@ -5,6 +5,9 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 
 import { getActiveLegalSnapshot } from "@/lib/legal";
+import { fillContract } from "@/lib/legal-fill";
+import { getOrderNoteTemplates } from "@/lib/order";
+import { PAYMENT_LABELS, toContractData } from "@/lib/orders/contract-data";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings } from "@/lib/settings";
 import type { CheckoutInput } from "@/validations/order";
@@ -64,7 +67,7 @@ export async function createOrderFromCart(
     );
   }
 
-  const settings = await getSiteSettings();
+  const [settings, orderNotes] = await Promise.all([getSiteSettings(), getOrderNoteTemplates()]);
   const prefix = settings.orderPrefix || "PH";
   const year = new Date().getFullYear();
 
@@ -104,9 +107,42 @@ export async function createOrderFromCart(
     });
     const orderNumber = `${prefix}-${year}-${String(sequence.lastNo).padStart(6, "0")}`;
 
+    // Müşterinin kabul ettiği metinler, kendi bilgileriyle doldurulmuş saklanır.
+    const createdAt = new Date();
+    const contractData = toContractData(
+      {
+        orderNumber,
+        createdAt,
+        customerFirstName: input.customerFirstName,
+        customerLastName: input.customerLastName,
+        address: input.address,
+        district: input.district,
+        city: input.city,
+        postalCode: input.postalCode,
+        phone: input.phone.raw,
+        email: input.email,
+        subtotal,
+        total: subtotal,
+      },
+      products.map((product) => ({
+        name: product.name,
+        quantity: quantities.get(product.id)!,
+        unitPrice: effectiveUnitPrice(product),
+        material: product.material,
+        dimensions: product.dimensions,
+        productionTime: product.productionTime,
+      })),
+      PAYMENT_LABELS[input.paymentMethod],
+    );
+    const acceptedLegal = legalSnapshot.map((entry) => ({
+      ...entry,
+      content: fillContract(entry.content, contractData),
+    }));
+
     const created = await tx.order.create({
       data: {
         orderNumber,
+        createdAt,
         accessToken: generateOrderAccessToken(),
         customerId: context.customerId ?? null,
         customerFirstName: input.customerFirstName,
@@ -135,13 +171,15 @@ export async function createOrderFromCart(
           kvkk: true,
           privacy: true,
           distanceSales: true,
-          acceptedAt: new Date().toISOString(),
+          acceptedAt: createdAt.toISOString(),
+          paymentMethod: input.paymentMethod,
+          orderNotes,
         },
         consentIp: context.ip,
         consentUserAgent: context.userAgent,
         acceptedLegal:
-          legalSnapshot.length > 0
-            ? (legalSnapshot as unknown as Prisma.InputJsonValue)
+          acceptedLegal.length > 0
+            ? (acceptedLegal as unknown as Prisma.InputJsonValue)
             : Prisma.JsonNull,
         items: {
           create: products.map((product) => {

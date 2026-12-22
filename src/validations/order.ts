@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isValidTcNumber } from "@/validations/tc-number";
+
 const TR_PHONE_REGEX = /^(?:\+90|0)?5\d{9}$/;
 
 // Yalnızca normalize eder (+90XXXXXXXXXX) — form içinde değer döndürmek için.
@@ -58,12 +60,8 @@ export const checkoutSchema = z.object({
     .or(z.literal("")),
 
   invoiceType: z.enum(["INDIVIDUAL", "CORPORATE"]).default("INDIVIDUAL"),
-  tcNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{11}$/, "T.C. Kimlik Numarası 11 haneli olmalıdır")
-    .optional()
-    .or(z.literal("")),
+  // Bireysel faturada zorunludur; kontrolü aşağıdaki superRefine yapar.
+  tcNumber: z.string().trim().max(11).optional(),
   companyName: z.string().trim().max(200).optional().or(z.literal("")),
   taxOffice: z.string().trim().max(100).optional().or(z.literal("")),
   taxNumber: z
@@ -110,6 +108,15 @@ export const checkoutSchema = z.object({
 });
 
 export const checkoutSchemaWithInvoice = checkoutSchema.superRefine((data, ctx) => {
+  if (data.invoiceType === "INDIVIDUAL" && !isValidTcNumber(data.tcNumber ?? "")) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["tcNumber"],
+      message: data.tcNumber
+        ? "T.C. Kimlik Numarası geçersiz, lütfen kontrol edin"
+        : "T.C. Kimlik Numarası giriniz",
+    });
+  }
   if (data.invoiceType === "CORPORATE") {
     if (!data.companyName || data.companyName.length < 2) {
       ctx.addIssue({

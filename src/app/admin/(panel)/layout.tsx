@@ -20,7 +20,7 @@ export default async function AdminPanelLayout({
   return (
     <div className="flex min-h-svh">
       <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-card px-4 py-6 lg:flex">
-        <Link href="/admin" className="px-3 font-heading text-base font-medium tracking-[0.18em] uppercase">
+        <Link href="/admin" className="px-3 font-heading text-base font-medium">
           Panel
         </Link>
         <div className="mt-8 flex flex-1 flex-col">
@@ -35,7 +35,7 @@ export default async function AdminPanelLayout({
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
-          <Link href="/admin" className="font-heading text-sm font-medium tracking-[0.18em] uppercase">
+          <Link href="/admin" className="font-heading text-sm font-medium">
             Panel
           </Link>
           <LogoutButton compact />

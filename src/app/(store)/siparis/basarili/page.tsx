@@ -5,8 +5,11 @@ import { CheckCircle2, MessageCircle, Phone } from "lucide-react";
 
 import { CartClearOnMount } from "@/components/storefront/cart-clear-on-mount";
 import { CopyIbanButton } from "@/components/storefront/copy-iban-button";
+import { OrderDocumentButton } from "@/components/storefront/order-document-button";
 import { formatPrice, telUrl, whatsappUrl } from "@/lib/format";
+import { orderDocumentPath } from "@/lib/orders/document";
 import { prisma } from "@/lib/prisma";
+import { displayName } from "@/lib/product";
 import { getSiteSettings } from "@/lib/settings";
 import { getStorefrontTexts } from "@/lib/storefront-text";
 
@@ -30,6 +33,10 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
       where: { orderNumber, accessToken: token },
       select: {
         orderNumber: true,
+        accessToken: true,
+        items: {
+          select: { id: true, productName: true, quantity: true, totalPrice: true },
+        },
         total: true,
         status: true,
         paidAt: true,
@@ -67,10 +74,10 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
       <CartClearOnMount active={isPaid || payment === "success"} />
 
       <div className="text-center">
-        <p className="text-xs font-medium tracking-[0.2em] text-accent uppercase">
+        <p className="font-medium text-accent">
           {isPaid ? texts["orderSuccess.paidEyebrow"] : texts["orderSuccess.eyebrow"]}
         </p>
-        <h1 className="mt-4 font-heading text-3xl font-medium sm:text-4xl">
+        <h1 className="mt-4 font-heading text-5xl leading-none font-medium sm:text-6xl">
           {isPaid ? texts["orderSuccess.paidTitle"] : texts["orderSuccess.title"]}
         </h1>
         <p className="mt-4 leading-relaxed text-muted-foreground">
@@ -88,26 +95,49 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
           </p>
         )}
 
-        <div className="mx-auto mt-8 inline-flex flex-col items-center gap-1 rounded-md border border-border bg-secondary/60 px-8 py-5">
-          <span className="text-xs text-muted-foreground">{texts["orderSuccess.orderNumber"]}</span>
-          <span className="font-heading text-2xl font-medium tracking-wide">
-            {order.orderNumber}
-          </span>
-          <span className="mt-1 text-sm text-muted-foreground">
-            {texts["orderSuccess.total"]}: <strong className="text-foreground">{formatPrice(order.total)}</strong>
-          </span>
-        </div>
       </div>
+
+      <section className="mt-10 rounded-3xl bg-secondary p-6 sm:p-8">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <span className="text-muted-foreground">{texts["orderSuccess.orderNumber"]}</span>
+          <span className="font-heading text-2xl font-semibold">{order.orderNumber}</span>
+        </p>
+        <ul className="mt-5 divide-y divide-border border-y border-border">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-baseline justify-between gap-4 py-3">
+              <span>
+                {displayName(item.productName)}{" "}
+                <span className="text-muted-foreground">× {item.quantity}</span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums">
+                {formatPrice(item.totalPrice)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 flex items-baseline justify-between">
+          <span className="font-semibold">{texts["orderSuccess.total"]}</span>
+          <span className="font-heading text-3xl font-semibold tabular-nums">
+            {formatPrice(order.total)}
+          </span>
+        </p>
+        <div className="mt-6 grid gap-2 text-center">
+          <OrderDocumentButton href={orderDocumentPath(order)} />
+          <p className="text-sm text-muted-foreground">
+            Sipariş özetiniz, sipariş koşulları ve onayladığınız sözleşmeler tek dosyada.
+          </p>
+        </div>
+      </section>
 
       {!isPaid && bankAccounts.length > 0 && (
         <section className="mt-12 border-t border-border pt-10">
-          <h2 className="font-heading text-lg font-medium">{texts["orderSuccess.bankHeading"]}</h2>
+          <h2 className="font-heading text-3xl font-medium">{texts["orderSuccess.bankHeading"]}</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {texts["orderSuccess.noOnlinePayment"]}
           </p>
           <ul className="mt-6 space-y-4">
             {bankAccounts.map((account) => (
-              <li key={account.id} className="rounded-md border border-border p-4">
+              <li key={account.id} className=" rounded-2xl border border-border p-4">
                 <p className="text-sm font-medium">{account.bankName}</p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {account.accountHolder}
@@ -126,7 +156,7 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
       )}
 
       <section className="mt-12 border-t border-border pt-10">
-        <h2 className="font-heading text-lg font-medium">{texts["orderSuccess.contactHeading"]}</h2>
+        <h2 className="font-heading text-3xl font-medium">{texts["orderSuccess.contactHeading"]}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {texts["orderSuccess.contactHint"]}
         </p>
@@ -136,7 +166,7 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
               href={waLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-md bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
+              className="inline-flex rounded-xl h-11 items-center gap-2 bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
             >
               <MessageCircle className="size-4" />
               {texts["orderSuccess.whatsapp"]}
@@ -145,7 +175,7 @@ export default async function OrderSuccessPage({ searchParams }: SuccessPageProp
           {settings.phone && (
             <a
               href={telUrl(settings.phone)}
-              className="inline-flex h-11 items-center gap-2 rounded-md border border-border px-6 text-sm font-medium transition-colors hover:bg-muted"
+              className="inline-flex rounded-xl h-11 items-center gap-2 border border-border px-6 text-sm font-medium transition-colors hover:bg-muted"
             >
               <Phone className="size-4" />
               {texts["orderSuccess.call"]}

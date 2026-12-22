@@ -29,6 +29,9 @@ export async function POST(request: NextRequest) {
       slug: true,
       price: true,
       discountPrice: true,
+      material: true,
+      dimensions: true,
+      productionTime: true,
       images: {
         orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }],
         take: 1,
@@ -45,6 +48,9 @@ export async function POST(request: NextRequest) {
       discountPrice:
         product.discountPrice !== null ? String(product.discountPrice) : null,
       imageUrl: product.images[0]?.url ?? null,
+      material: product.material,
+      dimensions: product.dimensions,
+      productionTime: product.productionTime,
     })),
   });
 }

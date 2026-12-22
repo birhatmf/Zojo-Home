@@ -36,27 +36,13 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
-      <header>
-        <p className="text-xs font-medium tracking-[0.2em] text-accent uppercase">
-          Kategori
-        </p>
-        <h1 className="mt-2 font-heading text-3xl font-medium sm:text-4xl">
-          {category.name}
-        </h1>
-        {category.description && (
-          <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-            {category.description}
-          </p>
-        )}
-      </header>
-
-      <ProductListing
-        basePath={`/kategori/${category.slug}`}
-        params={await searchParams}
-        categoryId={category.id}
-        emptyText="Bu kategoride henüz ürün bulunmuyor."
-      />
-    </div>
+    <ProductListing
+      title={category.name}
+      description={category.description}
+      basePath={`/kategori/${category.slug}`}
+      params={await searchParams}
+      categoryId={category.id}
+      emptyText="Bu kategoride henüz ürün bulunmuyor."
+    />
   );
 }

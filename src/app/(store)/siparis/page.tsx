@@ -23,8 +23,8 @@ export default async function CheckoutPage() {
     nkolay.cardPaymentEnabled && Boolean(nkolay.baseUrl && nkolay.sx && nkolay.secretKey);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
-      <h1 className="font-heading text-3xl font-medium sm:text-4xl">
+    <div className="wrap py-10 lg:py-16">
+      <h1 className="font-heading text-5xl leading-none font-medium sm:text-6xl">
         {texts["checkout.title"]}
       </h1>
       <div className="mt-10">

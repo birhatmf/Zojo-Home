@@ -6,17 +6,23 @@ import { compare, hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import {
   createCustomerSession,
+  createPasswordResetToken,
   destroyCustomerSession,
+  findCustomerByResetToken,
   getVerifiedCustomer,
 } from "@/lib/customer-auth";
+import { isMailEnabled } from "@/lib/email/mailer";
+import { sendPasswordResetEmail } from "@/lib/email/password-reset";
 import { prisma } from "@/lib/prisma";
 import {
   clearAttempts,
   getClientIp,
   isRateLimited,
+  rateLimit,
   recordFailedAttempt,
 } from "@/lib/rate-limit";
 import { safeRedirectPath } from "@/lib/safe-redirect";
@@ -25,11 +31,14 @@ import {
   customerLoginSchema,
   customerProfileSchema,
   customerRegisterSchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
 } from "@/validations/customer";
 
 export type CustomerAuthState = {
   error?: string;
   fieldErrors?: Record<string, string>;
+  success?: string;
 };
 
 // Hesap kilitleme eşiği: 10 ardışık başarısız deneme sonrası 15 dk kilitli.
@@ -205,6 +214,96 @@ async function incrementFailedLogin(
           : null,
     },
   });
+}
+
+/**
+ * Şifre sıfırlama bağlantısı ister. Yanıt, hesabın var olup olmadığını ele
+ * vermez; arama ve gönderim yanıttan sonra yapıldığı için süre de farklılaşmaz.
+ */
+export async function requestPasswordResetAction(
+  _previousState: CustomerAuthState | undefined,
+  formData: FormData,
+): Promise<CustomerAuthState> {
+  const parsed = passwordResetRequestSchema.safeParse({ email: formData.get("email") });
+  if (!parsed.success) {
+    return { fieldErrors: fieldErrorsFrom(parsed.error.issues) };
+  }
+
+  const ip = getClientIp(await headers());
+  if (!rateLimit(`password-reset:${ip}`, 5, 15 * 60_000).ok) {
+    return { error: "Çok fazla istek gönderildi. Lütfen 15 dakika sonra tekrar deneyin." };
+  }
+
+  // Bağlantı istek başlığından değil yapılandırmadan üretilir; sahte Host
+  // başlığıyla müşteriye saldırganın adresi gönderilemez.
+  const origin = getConfiguredSiteOrigin();
+  if (!isMailEnabled() || !origin) {
+    console.error("Şifre sıfırlama: e-posta gönderimi veya site adresi yapılandırılmamış.");
+    return {
+      error: "Şu anda e-posta gönderemiyoruz. Şifrenizi yenilemek için WhatsApp'tan bize yazın.",
+    };
+  }
+
+  const { email } = parsed.data;
+  after(async () => {
+    // Aynı kişinin posta kutusu doldurulmasın.
+    if (!rateLimit(`password-reset-mail:${email}`, 3, 60 * 60_000).ok) return;
+    try {
+      const customer = await prisma.customer.findFirst({
+        where: { email, active: true },
+        select: { id: true, email: true, firstName: true, sessionVersion: true },
+      });
+      if (!customer) return;
+      const token = await createPasswordResetToken(customer);
+      await sendPasswordResetEmail({
+        to: customer.email,
+        firstName: customer.firstName,
+        url: `${origin}/sifre-sifirla?token=${encodeURIComponent(token)}`,
+      });
+    } catch (error) {
+      console.error("Şifre sıfırlama e-postası gönderilemedi:", error);
+    }
+  });
+
+  return {
+    success: `${email} adresiyle bir hesap varsa bağlantı birkaç dakika içinde ulaşır. Gelmezse gereksiz (spam) klasörüne bakın.`,
+  };
+}
+
+/** Bağlantıdaki jetonla yeni şifreyi kaydeder ve müşteriyi giriş yapmış sayar. */
+export async function resetPasswordAction(
+  _previousState: CustomerAuthState | undefined,
+  formData: FormData,
+): Promise<CustomerAuthState> {
+  const parsed = passwordResetSchema.safeParse({
+    token: formData.get("token"),
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { fieldErrors: fieldErrorsFrom(parsed.error.issues) };
+  }
+
+  const expired = { error: "Bağlantının süresi dolmuş veya daha önce kullanılmış. Yenisini isteyin." };
+  const customer = await findCustomerByResetToken(parsed.data.token);
+  if (!customer) return expired;
+
+  const passwordHash = await hash(parsed.data.password, 12);
+  // Sürüm koşulu tek kullanımı garanti eder; sürüm artışı diğer cihazlardaki
+  // oturumları da kapatır.
+  const updated = await prisma.customer.updateMany({
+    where: { id: customer.id, active: true, sessionVersion: customer.sessionVersion },
+    data: {
+      passwordHash,
+      sessionVersion: { increment: 1 },
+      failedLoginCount: 0,
+      lockedUntil: null,
+    },
+  });
+  if (updated.count === 0) return expired;
+
+  await createCustomerSession(customer.id, customer.sessionVersion + 1);
+  redirect("/hesabim");
 }
 
 /** Hesap bilgilerini günceller (ad, soyad, telefon). */

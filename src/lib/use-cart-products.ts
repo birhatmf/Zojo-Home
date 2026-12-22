@@ -11,6 +11,9 @@ export type CartProduct = {
   price: string;
   discountPrice: string | null;
   imageUrl: string | null;
+  material: string | null;
+  dimensions: string | null;
+  productionTime: string | null;
 };
 
 export function effectivePrice(product: {

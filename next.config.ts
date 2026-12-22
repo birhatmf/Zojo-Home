@@ -12,6 +12,8 @@ const allowedImageHosts = (process.env.NEXT_IMAGE_REMOTE_HOSTS ?? "")
 const nextConfig: NextConfig = {
   // Docker imajı için minimal standalone çıktı üretir (.next/standalone/server.js).
   output: "standalone",
+  // Yazı tipi ölçü dosyalarını kendi klasöründen okuduğu için paketlenmez.
+  serverExternalPackages: ["pdfkit"],
   // Yasal sayfaların şartnamedeki eski adlarından güncel adreslere kalıcı
   // yönlendirme. Mevcut URL'ler ve footer linkleri değişmez.
   async redirects() {

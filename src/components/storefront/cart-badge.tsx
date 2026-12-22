@@ -20,7 +20,7 @@ export function CartBadge() {
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] leading-none font-medium text-accent-foreground"
+      className="absolute top-0.5 right-0 flex size-[1.125rem] items-center justify-center rounded-full bg-accent text-[11px] leading-none font-semibold text-accent-foreground"
     >
       {count > 9 ? "9+" : count}
     </span>

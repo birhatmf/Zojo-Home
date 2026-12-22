@@ -67,6 +67,11 @@ function orderSummaryPath(order: OrderWithItems): string {
   return `/siparis/basarili?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(order.accessToken)}`;
 }
 
+/** PDF sipariş belgesi; sözleşmelerin müşteride kalıcı kopyası olur. */
+function orderDocumentPath(order: OrderWithItems): string {
+  return `/api/orders/document?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(order.accessToken)}`;
+}
+
 function addressLine(order: OrderWithItems): string {
   const postal = order.postalCode ? ` ${order.postalCode}` : "";
   return `${order.address}, ${order.district}/${order.city}${postal}`;
@@ -76,13 +81,13 @@ function summaryHtml(order: OrderWithItems): string {
   const rows = order.items
     .map(
       (item) => `<tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e7e5e4;font-size:13px;line-height:1.5;">
+        <td style="padding:8px 0;border-bottom:1px solid #cdd7cc;font-size:13px;line-height:1.5;">
           ${escapeHtml(item.productName)}
-          <div style="color:#78716c;font-size:11px;">${escapeHtml(item.productCode)}</div>
+          <div style="color:#4d6156;font-size:11px;">${escapeHtml(item.productCode)}</div>
         </td>
-        <td style="padding:8px 4px;border-bottom:1px solid #e7e5e4;font-size:13px;text-align:center;">${item.quantity}</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e7e5e4;font-size:13px;text-align:right;white-space:nowrap;">${formatTRY(item.unitPrice.toString())}</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e7e5e4;font-size:13px;text-align:right;white-space:nowrap;">${formatTRY(item.totalPrice.toString())}</td>
+        <td style="padding:8px 4px;border-bottom:1px solid #cdd7cc;font-size:13px;text-align:center;">${item.quantity}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #cdd7cc;font-size:13px;text-align:right;white-space:nowrap;">${formatTRY(item.unitPrice.toString())}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #cdd7cc;font-size:13px;text-align:right;white-space:nowrap;">${formatTRY(item.totalPrice.toString())}</td>
       </tr>`,
     )
     .join("");
@@ -90,17 +95,17 @@ function summaryHtml(order: OrderWithItems): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border-collapse:collapse;">
     <thead>
       <tr>
-        <th align="left" style="padding:0 0 6px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#78716c;">Ürün</th>
-        <th align="center" style="padding:0 4px 6px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#78716c;">Adet</th>
-        <th align="right" style="padding:0 0 6px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#78716c;">Birim</th>
-        <th align="right" style="padding:0 0 6px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#78716c;">Toplam</th>
+        <th align="left" style="padding:0 0 6px;font-size:11px;color:#4d6156;">Ürün</th>
+        <th align="center" style="padding:0 4px 6px;font-size:11px;color:#4d6156;">Adet</th>
+        <th align="right" style="padding:0 0 6px;font-size:11px;color:#4d6156;">Birim</th>
+        <th align="right" style="padding:0 0 6px;font-size:11px;color:#4d6156;">Toplam</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
   </table>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
     <tr>
-      <td style="padding:4px 0;font-size:13px;color:#57534e;">Ara toplam</td>
+      <td style="padding:4px 0;font-size:13px;color:#4d6156;">Ara toplam</td>
       <td align="right" style="padding:4px 0;font-size:13px;">${formatTRY(order.subtotal.toString())}</td>
     </tr>
     <tr>
@@ -135,7 +140,7 @@ function paymentHtml(order: OrderWithItems, banks: BankAccount[]): string {
   return renderInfoBox(
     `<div style="margin:0 0 8px;font-weight:600;">Ödeme tutarı: ${formatTRY(order.total.toString())}</div>
      ${accounts}
-     <div style="color:#57534e;">Açıklama alanına <strong>${escapeHtml(order.orderNumber)}</strong> yazmanız yeterli.</div>`,
+     <div style="color:#4d6156;">Açıklama alanına <strong>${escapeHtml(order.orderNumber)}</strong> yazmanız yeterli.</div>`,
   );
 }
 
@@ -189,7 +194,7 @@ export function buildOrderEmail({
   if (customNote) {
     bodyParts.push(
       renderInfoBox(
-        `<div style="color:#78716c;font-size:12px;margin-bottom:4px;">Siparişinizle ilgili not</div>${escapeHtml(customNote)}`,
+        `<div style="color:#4d6156;font-size:12px;margin-bottom:4px;">Siparişinizle ilgili not</div>${escapeHtml(customNote)}`,
       ),
     );
   }
@@ -198,7 +203,7 @@ export function buildOrderEmail({
     if (bankAccounts.length > 0) bodyParts.push(paymentHtml(order, bankAccounts));
     bodyParts.push(
       renderParagraph(
-        `<span style="color:#57534e;font-size:13px;">Kargo/teslimat bedeli ayrıca bildirilecektir.</span>`,
+        `<span style="color:#4d6156;font-size:13px;">Kargo/teslimat bedeli ayrıca bildirilecektir.</span>`,
       ),
     );
   }
@@ -206,7 +211,7 @@ export function buildOrderEmail({
   if (type === "ORDER_RECEIVED" && order.customerNote) {
     bodyParts.push(
       renderInfoBox(
-        `<div style="color:#78716c;font-size:12px;margin-bottom:4px;">Sipariş notunuz</div>${escapeHtml(order.customerNote)}`,
+        `<div style="color:#4d6156;font-size:12px;margin-bottom:4px;">Sipariş notunuz</div>${escapeHtml(order.customerNote)}`,
       ),
     );
   }
@@ -244,7 +249,8 @@ export function buildOrderEmail({
 
   bodyParts.push(
     renderParagraph(
-      `<a href="${escapeHtml(`${siteUrl()}${orderSummaryPath(order)}`)}" style="color:#1c1917;text-decoration:underline;">Sipariş özetini görüntüle</a>`,
+      `<a href="${escapeHtml(`${siteUrl()}${orderSummaryPath(order)}`)}" style="color:#14261d;text-decoration:underline;">Sipariş özetini görüntüle</a><br />
+       <a href="${escapeHtml(`${siteUrl()}${orderDocumentPath(order)}`)}" style="color:#14261d;text-decoration:underline;">Sipariş belgesini ve sözleşmeleri indir (PDF)</a>`,
     ),
   );
 
@@ -292,6 +298,7 @@ export function buildOrderEmail({
     summaryText(order),
     "",
     `Sipariş özeti: ${siteUrl()}${orderSummaryPath(order)}`,
+    `Sipariş belgesi ve sözleşmeler (PDF): ${siteUrl()}${orderDocumentPath(order)}`,
     "",
     `${siteName}${settings.address ? ` · ${settings.address}` : ""}${settings.phone ? ` · Tel: ${settings.phone}` : ""}${settings.email ? ` · ${settings.email}` : ""}`,
     "Bu e-posta siparişinizle ilgili işlemsel bir bilgilendirmedir.",

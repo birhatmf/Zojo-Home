@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <div className="mx-auto max-w-md px-4 py-16 sm:px-6 md:py-20">
       <div className="text-center">
-        <h1 className="font-heading text-3xl font-medium sm:text-4xl">Giriş Yap</h1>
+        <h1 className="font-heading text-5xl leading-none font-medium sm:text-6xl">Giriş Yap</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           Siparişlerinizi görüntülemek için hesabınıza giriş yapın.
         </p>

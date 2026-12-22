@@ -6,10 +6,15 @@ import { ChevronRight, MessageCircle } from "lucide-react";
 import { AddToCart } from "@/components/storefront/add-to-cart";
 import { MobileActionBar } from "@/components/storefront/mobile-action-bar";
 import { ProductGallery } from "@/components/storefront/product-gallery";
+import { ProductGridSection } from "@/components/storefront/product-grid-section";
+import { RoomPlan } from "@/components/storefront/room-plan";
+import { productPieces } from "@/lib/dimensions";
 import { discountPercent, formatPrice, whatsappUrl } from "@/lib/format";
+import { displayName, toProductCardData } from "@/lib/product";
 import { getSiteSettings } from "@/lib/settings";
+import { getStorefrontTexts } from "@/lib/storefront-text";
 import { safeJsonLd } from "@/lib/utils";
-import { getProductBySlug } from "@/services/catalog.service";
+import { getProductBySlug, getRelatedProducts } from "@/services/catalog.service";
 
 type ProductPageProps = {
   params: Promise<{ slug: string }>;
@@ -21,7 +26,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) return { title: "Ürün Bulunamadı" };
-  const title = product.seoTitle || product.name;
+  const title = product.seoTitle || displayName(product.name);
   const description = product.seoDescription || product.shortDescription || undefined;
   const cover = product.images.find((i) => i.isCover) ?? product.images[0];
   return {
@@ -37,11 +42,19 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const [product, settings] = await Promise.all([
+  const [product, settings, texts] = await Promise.all([
     getProductBySlug(slug),
     getSiteSettings(),
+    getStorefrontTexts(),
   ]);
   if (!product) notFound();
+
+  const name = displayName(product.name);
+  const pieces = productPieces(product);
+  const related = await getRelatedProducts(
+    product.id,
+    product.categories.map((category) => category.id),
+  );
 
   const discountPrice =
     product.discountPrice !== null &&
@@ -62,8 +75,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     { label: "Ürün Kodu", value: product.productCode },
     { label: "Malzeme", value: product.material },
     { label: "Ölçüler", value: product.dimensions },
-    { label: "Üretim Süresi", value: product.productionTime },
-    { label: "Teslimat", value: product.deliveryInformation },
     {
       label: "Kategori",
       value:
@@ -74,6 +85,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
         : undefined,
     },
   ].filter((spec) => spec.value);
+
+  // Satın alma kararını etkileyen bilgiler düğmenin hemen altında durur.
+  const promises = [
+    { label: "Üretim süresi", value: product.productionTime },
+    { label: "Teslimat", value: product.deliveryInformation },
+    { label: texts["homepage.trust4Title"], value: texts["homepage.trust4Desc"] },
+  ].filter((item) => item.value);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
   const jsonLd = {
@@ -93,130 +111,145 @@ export default async function ProductPage({ params }: ProductPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 pb-28 sm:px-6 md:py-14 lg:pb-14">
+    <div className="pb-20 lg:pb-0">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       {/* Mobil sabit eylem çubuğu */}
-      <MobileActionBar productId={product.id} waLink={waLink} />
-      <nav
-        aria-label="Konum"
-        className="flex items-center gap-1.5 text-xs text-muted-foreground"
-      >
-        <Link href="/" className="shrink-0 transition-colors hover:text-foreground">
-          Ana Sayfa
-        </Link>
-        <ChevronRight className="size-3 shrink-0" />
-        <Link href="/urunler" className="shrink-0 transition-colors hover:text-foreground">
-          Ürünler
-        </Link>
-        <ChevronRight className="size-3 shrink-0" />
-        <span className="truncate text-foreground">{product.name}</span>
-      </nav>
+      <MobileActionBar
+        productId={product.id}
+        waLink={waLink}
+        price={formatPrice(discountPrice ?? product.price)}
+      />
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+      <div className="wrap grid gap-x-16 pb-12 sm:pt-6 lg:grid-cols-[7fr_5fr] lg:pt-10 lg:pb-14">
         <ProductGallery
           images={product.images.map((image) => ({
             id: image.id,
             url: image.url,
             altText: image.altText,
           }))}
-          productName={product.name}
+          productName={name}
         />
 
-        <div>
-          {product.categories.length > 0 && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              {product.categories.map((category) => (
-                <Link
-                  key={category.id}
-                  href={`/kategori/${category.slug}`}
-                  className="text-xs font-medium tracking-[0.2em] text-accent uppercase transition-opacity hover:opacity-80"
-                >
-                  {category.name}
-                </Link>
-              ))}
-            </div>
-          )}
-          <h1 className="mt-2 font-heading text-3xl leading-tight font-medium text-balance sm:text-4xl">
-            {product.name}
-          </h1>
-          {product.shortDescription && (
-            <p className="mt-3 leading-relaxed text-muted-foreground">
-              {product.shortDescription}
-            </p>
-          )}
+        <div className="mt-6 lg:mt-0">
+          <div className="lg:sticky lg:top-28">
+            <nav
+              aria-label="Konum"
+              className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground"
+            >
+              <Link href="/urunler" className="py-2 underline-offset-4 hover:underline">
+                Ürünler
+              </Link>
+              {product.categories[0] && (
+                <>
+                  <ChevronRight aria-hidden="true" className="size-3.5" />
+                  <Link
+                    href={`/kategori/${product.categories[0].slug}`}
+                    className="py-2 underline-offset-4 hover:underline"
+                  >
+                    {product.categories[0].name}
+                  </Link>
+                </>
+              )}
+            </nav>
 
-          <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            {discountPrice ? (
-              <>
-                <span className="font-heading text-3xl font-medium text-accent">
-                  {formatPrice(discountPrice)}
-                </span>
-                <span className="text-lg text-muted-foreground line-through">
-                  {formatPrice(product.price)}
-                </span>
-                {percent !== null && (
-                  <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">
-                    %{percent} İndirim
-                  </span>
-                )}
-              </>
-            ) : (
-              <span className="font-heading text-3xl font-medium">
-                {formatPrice(product.price)}
+            <h1 className="mt-1 font-heading text-5xl leading-[0.95] font-medium xl:text-6xl">
+              {name}
+            </h1>
+            {product.shortDescription && (
+              <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+                {product.shortDescription}
+              </p>
+            )}
+
+            <p className="mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+              <span
+                className={`font-heading text-4xl font-semibold ${discountPrice ? "text-accent" : ""}`}
+              >
+                {formatPrice(discountPrice ?? product.price)}
               </span>
+              {discountPrice && (
+                <>
+                  <s className="text-lg text-muted-foreground">{formatPrice(product.price)}</s>
+                  {percent !== null && <span className="font-semibold">%{percent} indirim</span>}
+                </>
+              )}
+            </p>
+
+            <div className="mt-6">
+              <AddToCart productId={product.id} />
+            </div>
+            {waLink && (
+              <a
+                href={waLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex rounded-xl h-13 w-full items-center justify-center gap-2 border border-foreground font-semibold transition-colors hover:bg-primary hover:text-primary-foreground"
+              >
+                <MessageCircle aria-hidden="true" className="size-5" />
+                WhatsApp&apos;tan sorun
+              </a>
+            )}
+
+            {promises.length > 0 && (
+              <dl className="mt-8 border-t border-foreground">
+                {promises.map((item) => (
+                  <div
+                    key={item.label}
+                    className="grid grid-cols-[8rem_1fr] gap-4 border-b border-border py-3.5"
+                  >
+                    <dt className="font-heading text-lg leading-6 font-semibold">{item.label}</dt>
+                    <dd className="min-w-0 break-words">{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
           </div>
-
-          {specs.length > 0 && (
-            <dl className="mt-8 divide-y divide-border border-y border-border text-sm">
-              {specs.map((spec) => (
-                <div
-                  key={spec.label}
-                  className="grid grid-cols-[110px_1fr] gap-4 py-3 sm:grid-cols-[140px_1fr]"
-                >
-                  <dt className="text-muted-foreground">{spec.label}</dt>
-                  <dd className="min-w-0 break-words font-medium">
-                    {spec.href ? (
-                      <Link href={spec.href} className="underline-offset-4 hover:underline">
-                        {spec.value}
-                      </Link>
-                    ) : (
-                      spec.value
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
-          <div className="mt-8">
-            <AddToCart productId={product.id} />
-          </div>
-
-          {waLink && (
-            <a
-              href={waLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border text-sm font-medium transition-colors hover:bg-muted sm:w-auto sm:px-10"
-            >
-              <MessageCircle className="size-4" />
-              WhatsApp&apos;tan Bilgi Al
-            </a>
-          )}
-
-          {product.description && (
-            <div className="mt-10 border-t border-border pt-8">
-              <h2 className="font-heading text-lg font-medium">Ürün Hakkında</h2>
-              <p className="mt-3 leading-relaxed whitespace-pre-line text-muted-foreground">
-                {product.description}
-              </p>
-            </div>
-          )}
         </div>
+      </div>
+
+      <section className="wrap grid gap-x-16 gap-y-10 pb-16 lg:grid-cols-[7fr_5fr] lg:pb-24">
+        {product.description && (
+          <div>
+            <h2 className="font-heading text-4xl leading-none font-medium sm:text-5xl">
+              Ürün hakkında
+            </h2>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed whitespace-pre-line">
+              {product.description}
+            </p>
+          </div>
+        )}
+        <dl className="self-start border-t border-foreground">
+          {specs.map((spec) => (
+            <div
+              key={spec.label}
+              className="grid grid-cols-[8rem_1fr] gap-4 border-b border-border py-3.5"
+            >
+              <dt className="text-muted-foreground">{spec.label}</dt>
+              <dd className="min-w-0 font-medium break-words">
+                {spec.href ? (
+                  <Link href={spec.href} className="underline-offset-4 hover:underline">
+                    {spec.value}
+                  </Link>
+                ) : (
+                  spec.value
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {pieces.length > 0 && <RoomPlan pieces={pieces} />}
+
+      <div className="border-t border-border">
+        <ProductGridSection
+          heading="Yanına yakışanlar"
+          linkLabel="Tüm ürünler"
+          products={related.map(toProductCardData)}
+        />
       </div>
     </div>
   );

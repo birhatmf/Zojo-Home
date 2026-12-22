@@ -1,34 +1,57 @@
 import Link from "next/link";
 import { ArrowRight, MessageCircle } from "lucide-react";
 
-import { CategoriesSection } from "@/components/storefront/categories-section";
+import { CategoryIndex } from "@/components/storefront/category-index";
 import { FaqSection } from "@/components/storefront/faq-section";
 import { HeroSlider } from "@/components/storefront/hero-slider";
-import {
-  DiscountedProductsSection,
-  FeaturedProductsSection,
-  NewestProductsSection,
-} from "@/components/storefront/product-grid-section";
+import { ProductGridSection } from "@/components/storefront/product-grid-section";
 import { ProcessSection } from "@/components/storefront/process-section";
 import { ShowcaseSection } from "@/components/storefront/showcase-section";
 import { SmartImage } from "@/components/storefront/smart-image";
 import { TrustBar } from "@/components/storefront/trust-bar";
 import { whatsappUrl } from "@/lib/format";
+import { toProductCardData } from "@/lib/product";
 import { getSiteSettings } from "@/lib/settings";
 import { getStorefrontTexts } from "@/lib/storefront-text";
 import { safeJsonLd } from "@/lib/utils";
+import {
+  getCategoryIndex,
+  getDiscountedProducts,
+  getFeaturedProducts,
+  getNewestProducts,
+  getShowcaseProducts,
+} from "@/services/catalog.service";
 import {
   getActiveHeroSlides,
   getHomepageContent,
 } from "@/services/content.service";
 
 export default async function HomePage() {
-  const [content, settings, slides, texts] = await Promise.all([
-    getHomepageContent(),
-    getSiteSettings(),
-    getActiveHeroSlides(),
-    getStorefrontTexts(),
-  ]);
+  const [content, settings, slides, texts, categories, featured, showcase, discounted, newest] =
+    await Promise.all([
+      getHomepageContent(),
+      getSiteSettings(),
+      getActiveHeroSlides(),
+      getStorefrontTexts(),
+      getCategoryIndex(),
+      getFeaturedProducts(),
+      getShowcaseProducts(6),
+      getDiscountedProducts(12),
+      getNewestProducts(20),
+    ]);
+
+  // Aynı ürün ana sayfada iki kez görünmez: üstteki bölüm önceliklidir.
+  const shown = new Set([...featured, ...showcase].map((product) => product.id));
+  const take = (products: typeof newest, limit: number) =>
+    products
+      .filter((product) => !shown.has(product.id))
+      .slice(0, limit)
+      .map((product) => {
+        shown.add(product.id);
+        return toProductCardData(product);
+      });
+  const discountedCards = take(discounted, 4);
+  const newestCards = take(newest, 4);
 
   const waLink = settings.whatsapp
     ? whatsappUrl(
@@ -77,155 +100,142 @@ export default async function HomePage() {
       {/* Hero — slider varsa heroActive'ten bağımsız gösterilir;
           heroActive yalnızca klasik hero bölümünü kontrol eder */}
       {slides.length > 0 ? (
-        <div className="-mt-16">
-          <HeroSlider
-            slides={slides.map((slide) => ({
-              id: slide.id,
-              title: slide.title,
-              subtitle: slide.subtitle,
-              description: slide.description,
-              imageUrl: slide.imageUrl,
-              ctaLabel: slide.ctaLabel,
-              ctaUrl: slide.ctaUrl,
-            }))}
-          />
-        </div>
+        <HeroSlider
+          slides={slides.map((slide) => ({
+            id: slide.id,
+            title: slide.title,
+            subtitle: slide.subtitle,
+            description: slide.description,
+            imageUrl: slide.imageUrl,
+            ctaLabel: slide.ctaLabel,
+            ctaUrl: slide.ctaUrl,
+          }))}
+        />
       ) : (
         content?.heroActive !== false && (
-        <section className="border-b border-border">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-2 lg:gap-16">
-            <div
-              className={
-                content?.heroAlignment === "center"
-                  ? "text-center md:col-span-2"
-                  : ""
-              }
-            >
-              {content?.heroSubtitle && (
-                <p className="text-xs font-medium tracking-[0.2em] text-accent uppercase">
-                  {content.heroSubtitle}
-                </p>
-              )}
-              <h1 className="mt-4 font-heading text-4xl leading-tight font-medium text-balance sm:text-5xl">
-                {content?.heroTitle || "Doğal Ahşabın Zamansız Formu"}
-              </h1>
-              {(content?.heroDescription || settings.siteDescription) && (
-                <p className="mt-5 max-w-lg leading-relaxed text-muted-foreground">
-                  {content?.heroDescription || settings.siteDescription}
-                </p>
-              )}
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                {content?.heroCtaLabel && content.heroCtaUrl && (
-                  <Link
-                    href={content.heroCtaUrl}
-                    className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+          <section className="bg-primary text-primary-foreground">
+            <div className="wrap grid items-center gap-10 py-16 lg:grid-cols-2 lg:py-28">
+              <div className={content?.heroAlignment === "center" ? "text-center lg:col-span-2" : ""}>
+                {content?.heroSubtitle && <p className="text-petal">{content.heroSubtitle}</p>}
+                <h1 className="mt-3 font-heading text-5xl leading-[0.95] font-medium sm:text-7xl">
+                  {content?.heroTitle || "Doğal Ahşabın Zamansız Formu"}
+                </h1>
+                {(content?.heroDescription || settings.siteDescription) && (
+                  <p
+                    className={`mt-6 max-w-lg text-lg leading-relaxed text-primary-foreground/80 ${
+                      content?.heroAlignment === "center" ? "mx-auto" : ""
+                    }`}
                   >
-                    {content.heroCtaLabel}
-                    <ArrowRight className="size-4" />
-                  </Link>
+                    {content?.heroDescription || settings.siteDescription}
+                  </p>
                 )}
-                {content?.heroCtaSecondaryLabel && content.heroCtaSecondaryUrl && (
-                  <Link
-                    href={content.heroCtaSecondaryUrl}
-                    className="inline-flex h-11 items-center rounded-md border border-border px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    {content.heroCtaSecondaryLabel}
-                  </Link>
-                )}
+                <div
+                  className={`mt-8 flex flex-wrap items-center gap-3 ${
+                    content?.heroAlignment === "center" ? "justify-center" : ""
+                  }`}
+                >
+                  {content?.heroCtaLabel && content.heroCtaUrl && (
+                    <Link
+                      href={content.heroCtaUrl}
+                      className="inline-flex rounded-xl min-h-13 items-center gap-3 bg-primary-foreground px-6 font-semibold text-primary transition-colors hover:bg-petal"
+                    >
+                      {content.heroCtaLabel}
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Link>
+                  )}
+                  {content?.heroCtaSecondaryLabel && content.heroCtaSecondaryUrl && (
+                    <Link
+                      href={content.heroCtaSecondaryUrl}
+                      className="inline-flex min-h-13 items-center px-6 font-semibold underline-offset-4 hover:text-petal hover:underline"
+                    >
+                      {content.heroCtaSecondaryLabel}
+                    </Link>
+                  )}
+                </div>
               </div>
+              {(content?.heroImageDesktop || content?.heroImageMobile) && (
+                <div className="relative aspect-[4/3] overflow-hidden rounded-3xl">
+                  <SmartImage
+                    src={content.heroImageDesktop || content.heroImageMobile}
+                    alt={content.heroTitle || ""}
+                    sizes="(min-width: 1024px) 50vw, 100vw"
+                    priority
+                  />
+                </div>
+              )}
             </div>
-            {(content?.heroImageDesktop || content?.heroImageMobile) && (
-              <div className="relative hidden aspect-[4/3] overflow-hidden rounded-md bg-muted lg:block">
-                <SmartImage
-                  src={content.heroImageDesktop}
-                  alt={content.heroTitle || ""}
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                />
-              </div>
-            )}
-          </div>
-        </section>
+          </section>
         )
       )}
 
-      {/* Güven/avantaj şeridi */}
       <TrustBar texts={texts} />
 
-      {/* Öne çıkan ürünler */}
-      <FeaturedProductsSection />
+      <ProductGridSection
+        heading={texts["homepage.featuredHeading"]}
+        linkLabel={texts["homepage.allProducts"]}
+        products={featured.map(toProductCardData)}
+        lead
+      />
 
-      {/* Kategoriler */}
-      <CategoriesSection />
+      <ShowcaseSection
+        heading={texts["homepage.showcaseHeading"]}
+        linkLabel={texts["homepage.allProducts"]}
+        products={showcase}
+      />
 
-      {/* İndirimli ürünler */}
-      <DiscountedProductsSection />
+      {categories.length > 0 && (
+        <CategoryIndex heading={texts["homepage.categoriesHeading"]} items={categories} />
+      )}
 
-      {/* Yeni gelenler */}
-      <NewestProductsSection />
+      <ProcessSection
+        story={{
+          title: content?.storyTitle ?? null,
+          description: content?.storyDescription ?? null,
+          image: content?.storyImage ?? null,
+        }}
+      />
 
-      {/* Vitrin — admin'in seçtiği ürünler (tam genişlik, dönüşümlü, animasyonlu) */}
-      <ShowcaseSection />
+      <ProductGridSection
+        heading={texts["homepage.discountsHeading"]}
+        products={discountedCards}
+      />
 
-      {/* Nasıl üretiyoruz */}
-      <ProcessSection />
+      <ProductGridSection
+        heading={texts["homepage.newestHeading"]}
+        linkLabel={texts["homepage.allProducts"]}
+        products={newestCards}
+      />
 
-      {/* Sıkça sorulan sorular */}
-      <FaqSection />
-
-      {/* Marka / üretim hikâyesi */}
-      {(content?.storyTitle || content?.storyDescription) && (
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-            {content.storyImage && (
-              <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                <SmartImage
-                  src={content.storyImage}
-                  alt={content.storyTitle || ""}
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                />
-              </div>
-            )}
-            <div className={content.storyImage ? "" : "lg:col-span-2"}>
-              <p className="text-xs font-medium tracking-[0.2em] text-accent uppercase">
-                {texts["homepage.storyHeading"]}
-              </p>
-              <h2 className="mt-4 font-heading text-3xl font-medium sm:text-4xl">
-                {content.storyTitle}
-              </h2>
-              <p className="mt-5 max-w-xl leading-relaxed text-muted-foreground">
-                {content.storyDescription}
-              </p>
+      {/* Özel üretim çağrısı */}
+      {(content?.customProductionTitle || waLink) && (
+        <section className="bg-accent text-accent-foreground">
+          <div className="wrap grid items-end gap-x-16 gap-y-8 py-16 lg:grid-cols-[7fr_5fr] lg:py-28">
+            <h2 className="font-heading text-5xl leading-[0.95] font-medium sm:text-7xl">
+              {content?.customProductionTitle || "Özel Üretim Projeleriniz İçin"}
+            </h2>
+            <div>
+              {content?.customProductionDescription && (
+                <p className="max-w-lg text-lg leading-relaxed">
+                  {content.customProductionDescription}
+                </p>
+              )}
+              {waLink && (
+                <a
+                  href={waLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-6 inline-flex rounded-xl min-h-13 items-center gap-3 bg-accent-foreground px-6 font-semibold text-accent transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  <MessageCircle aria-hidden="true" className="size-5" />
+                  {content?.customProductionButtonLabel || "WhatsApp'tan Yazın"}
+                </a>
+              )}
             </div>
           </div>
         </section>
       )}
 
-      {/* Özel üretim CTA */}
-      {(content?.customProductionTitle || waLink) && (
-        <section className="bg-primary text-primary-foreground">
-          <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 md:py-20">
-            <h2 className="font-heading text-3xl font-medium sm:text-4xl">
-              {content?.customProductionTitle || "Özel Üretim Projeleriniz İçin"}
-            </h2>
-            {content?.customProductionDescription && (
-              <p className="mx-auto mt-4 max-w-xl leading-relaxed text-primary-foreground/70">
-                {content.customProductionDescription}
-              </p>
-            )}
-            {waLink && (
-              <a
-                href={waLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-8 inline-flex h-11 items-center gap-2 rounded-md bg-accent px-6 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
-              >
-                <MessageCircle className="size-4" />
-                {content?.customProductionButtonLabel || "WhatsApp'tan Yazın"}
-              </a>
-            )}
-          </div>
-        </section>
-      )}
+      <FaqSection />
     </>
   );
 }

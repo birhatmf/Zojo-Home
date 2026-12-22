@@ -92,3 +92,43 @@ export const getVerifiedCustomer = cache(async () => {
     },
   });
 });
+
+// ---------- Şifre sıfırlama ----------
+
+const RESET_TOKEN_TTL = "1h";
+
+function getResetKey(): Uint8Array {
+  getSecretKey(); // AUTH_SECRET denetimi tek yerde kalsın
+  // Ayrı imza bağlamı: oturum jetonu sıfırlama için, sıfırlama jetonu oturum
+  // için kullanılamaz.
+  return new TextEncoder().encode(`customer-password-reset:${process.env.AUTH_SECRET}`);
+}
+
+/**
+ * Tek kullanımlık sıfırlama jetonu. Veritabanında tutulmaz: hesabın o anki
+ * `sessionVersion` değerine bağlıdır ve şifre değişince sürüm arttığı için
+ * kullanılmış ya da eski bağlantılar kendiliğinden geçersizleşir.
+ */
+export async function createPasswordResetToken(customer: {
+  id: string;
+  sessionVersion: number;
+}): Promise<string> {
+  return new SignJWT({ sub: customer.id, ver: customer.sessionVersion })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(RESET_TOKEN_TTL)
+    .sign(getResetKey());
+}
+
+export async function findCustomerByResetToken(token: string) {
+  try {
+    const { payload } = await jwtVerify(token, getResetKey(), { algorithms: ["HS256"] });
+    if (typeof payload.sub !== "string" || typeof payload.ver !== "number") return null;
+    return await prisma.customer.findFirst({
+      where: { id: payload.sub, active: true, sessionVersion: payload.ver },
+      select: { id: true, email: true, sessionVersion: true },
+    });
+  } catch {
+    return null;
+  }
+}

@@ -40,6 +40,51 @@ export async function getActiveCategories() {
   });
 }
 
+/** Kategori dizini: ürün sayısı ve kapak (kategori görseli yoksa ilk ürününki). */
+export async function getCategoryIndex() {
+  const categories = await prisma.category.findMany({
+    where: { active: true, products: { some: { status: "ACTIVE" } } },
+    orderBy: { sortOrder: "asc" },
+    include: {
+      _count: { select: { products: { where: { status: "ACTIVE" } } } },
+      products: {
+        where: { status: "ACTIVE", images: { some: {} } },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        include: { images: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], take: 1 } },
+      },
+    },
+  });
+  // Bir ürün birden çok kategoride olabilir; aynı fotoğraf tekrar etmesin.
+  const used = new Set<string>();
+  return categories.map((category) => {
+    const covers = category.products.map((product) => product.images[0].url);
+    const imageUrl =
+      category.image || covers.find((url) => !used.has(url)) || covers[0] || null;
+    if (imageUrl) used.add(imageUrl);
+    return {
+      name: category.name,
+      slug: category.slug,
+      count: category._count.products,
+      imageUrl,
+    };
+  });
+}
+
+/** Aynı kategorilerden, ürünün kendisi hariç öneriler. */
+export async function getRelatedProducts(productId: string, categoryIds: string[], limit = 4) {
+  return prisma.product.findMany({
+    where: {
+      status: "ACTIVE",
+      id: { not: productId },
+      categories: { some: { id: { in: categoryIds } } },
+    },
+    include: productInclude,
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+}
+
 export async function getCategoryBySlug(slug: string) {
   return prisma.category.findFirst({ where: { slug, active: true } });
 }

@@ -37,6 +37,7 @@ export async function getCustomerOrder(customerId: string, orderNumber: string) 
     select: {
       id: true,
       orderNumber: true,
+      accessToken: true,
       status: true,
       subtotal: true,
       total: true,

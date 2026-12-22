@@ -1,3 +1,4 @@
+import { SmartImage } from "@/components/storefront/smart-image";
 import { getStorefrontTexts, type StorefrontTextKey } from "@/lib/storefront-text";
 
 // "Nasıl üretiyoruz" süreç adımları. Metinler admin panelinden yönetilir.
@@ -8,32 +9,62 @@ const STEPS: { title: StorefrontTextKey; description: StorefrontTextKey }[] = [
   { title: "homepage.process4Title", description: "homepage.process4Desc" },
 ];
 
-export async function ProcessSection() {
+/** Atölye: marka hikâyesi ile üretim adımları tek bölümde anlatılır. */
+export async function ProcessSection({
+  story,
+}: {
+  story: { title: string | null; description: string | null; image: string | null };
+}) {
   const texts = await getStorefrontTexts();
 
   return (
-    <section className="border-y border-border bg-secondary/40">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-        <h2 className="font-heading text-2xl font-medium sm:text-3xl">
-          {texts["homepage.processHeading"]}
-        </h2>
+    <section className="bg-primary text-primary-foreground">
+      <div className="wrap grid gap-x-16 gap-y-12 py-16 lg:grid-cols-2 lg:py-28">
+        <div>
+          <h2 className="font-heading text-4xl leading-none font-medium sm:text-6xl">
+            {story.title || texts["homepage.processHeading"]}
+          </h2>
+          {story.description && (
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-primary-foreground/80">
+              {story.description}
+            </p>
+          )}
+          {story.image && (
+            <div className="relative mt-10 aspect-[4/3] overflow-hidden rounded-3xl">
+              <SmartImage
+                src={story.image}
+                alt={story.title || ""}
+                sizes="(min-width: 1024px) 50vw, 100vw"
+              />
+            </div>
+          )}
+        </div>
 
-        <ol className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, index) => (
-            <li key={step.title} className="border-t border-border pt-5">
-              <span
-                aria-hidden="true"
-                className="font-heading text-2xl font-medium text-accent"
+        <div>
+          {story.title && (
+            <h3 className="mb-6 text-lg text-primary-foreground/80">
+              {texts["homepage.processHeading"]}
+            </h3>
+          )}
+          <ol className="border-t border-primary-foreground/30">
+            {STEPS.map((step, index) => (
+              <li
+                key={step.title}
+                className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 border-b border-primary-foreground/30 py-6"
               >
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <h3 className="mt-3 text-base font-medium">{texts[step.title]}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {texts[step.description]}
-              </p>
-            </li>
-          ))}
-        </ol>
+                <span aria-hidden="true" className="font-heading text-3xl font-medium text-petal">
+                  {index + 1}
+                </span>
+                <div>
+                  <h4 className="font-heading text-2xl font-semibold">{texts[step.title]}</h4>
+                  <p className="mt-1 leading-relaxed text-primary-foreground/80">
+                    {texts[step.description]}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

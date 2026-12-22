@@ -22,7 +22,7 @@ export function MaintenanceScreen({
       <meta name="robots" content="noindex" />
 
       {canPreview && (
-        <div className="mb-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
+        <div className="mb-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
           <span>Yönetici olarak giriş yaptınız — site bakımda.</span>
           <form action={enableSitePreviewAction}>
             <button
@@ -44,7 +44,7 @@ export function MaintenanceScreen({
           className="h-10 w-auto object-contain"
         />
       ) : (
-        <span className="font-heading text-lg font-medium tracking-[0.18em] uppercase">
+        <span className="font-heading text-lg font-medium">
           {settings.siteShortName || siteName}
         </span>
       )}

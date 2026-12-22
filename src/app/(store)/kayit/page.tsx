@@ -15,7 +15,7 @@ export default async function RegisterPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-16 sm:px-6 md:py-20">
       <div className="text-center">
-        <h1 className="font-heading text-3xl font-medium sm:text-4xl">Üye Ol</h1>
+        <h1 className="font-heading text-5xl leading-none font-medium sm:text-6xl">Üye Ol</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           Hesap oluşturarak siparişlerinizi tek yerden takip edebilirsiniz. Üyelik
           zorunlu değildir; üye olmadan da sipariş verebilirsiniz.

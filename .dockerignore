@@ -45,3 +45,8 @@ ecosystem.config.js
 docker-compose*.yml
 Dockerfile*
 .dockerignore
+
+# Yedekler ve imaja girmemesi gerekenler
+/*.sql
+/*.zip
+promo-video

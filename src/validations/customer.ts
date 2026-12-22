@@ -5,6 +5,20 @@ import { trPhoneWithRawSchema } from "@/validations/order";
 // Storefront müşteri üyeliği doğrulaması.
 // E-posta doğrulama adımı bilinçli olarak yoktur: kayıt anında hesap aktiftir.
 
+// Admin ile aynı güç politikası: en az 12 karakter ve 4 karakter
+// sınıfından en az 3'ü (küçük, büyük, rakam, simge).
+const customerPasswordSchema = z
+  .string()
+  .min(12, "Şifre en az 12 karakter olmalıdır")
+  .max(128, "Şifre 128 karakterden uzun olamaz")
+  .refine(
+    (value) => [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length >= 3,
+    {
+      message:
+        "Şifre en az 3 farklı karakter sınıfı içermelidir (küçük, büyük, rakam, simge)",
+    },
+  );
+
 export const customerRegisterSchema = z
   .object({
     firstName: z.string().trim().min(2, "Ad en az 2 karakter olmalıdır").max(100),
@@ -17,19 +31,7 @@ export const customerRegisterSchema = z
       .email("Geçerli bir e-posta giriniz")
       .max(200),
     phone: trPhoneWithRawSchema.optional().or(z.literal("")),
-    // Admin ile aynı güç politikası: en az 12 karakter ve 4 karakter
-    // sınıfından en az 3'ü (küçük, büyük, rakam, simge).
-    password: z
-      .string()
-      .min(12, "Şifre en az 12 karakter olmalıdır")
-      .max(128, "Şifre 128 karakterden uzun olamaz")
-      .refine(
-        (value) => [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length >= 3,
-        {
-          message:
-            "Şifre en az 3 farklı karakter sınıfı içermelidir (küçük, büyük, rakam, simge)",
-        },
-      ),
+    password: customerPasswordSchema,
     confirmPassword: z.string().min(1, "Şifreyi tekrar giriniz"),
     acceptKvkk: z.literal(true, {
       message: "KVKK aydınlatma metnini kabul etmelisiniz",
@@ -56,3 +58,16 @@ export const customerProfileSchema = z.object({
 });
 
 export type CustomerProfileInput = z.infer<typeof customerProfileSchema>;
+
+export const passwordResetRequestSchema = customerLoginSchema.pick({ email: true });
+
+export const passwordResetSchema = z
+  .object({
+    token: z.string().min(1).max(1000),
+    password: customerPasswordSchema,
+    confirmPassword: z.string().min(1, "Şifreyi tekrar giriniz"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Şifreler eşleşmiyor",
+  });

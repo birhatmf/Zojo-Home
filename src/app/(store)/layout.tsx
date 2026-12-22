@@ -10,7 +10,6 @@ import { Header } from "@/components/storefront/header";
 import { MaintenanceScreen } from "@/components/storefront/maintenance";
 import { PreviewBanner } from "@/components/storefront/preview-banner";
 import { WhatsappFloat } from "@/components/storefront/whatsapp-float";
-import { getActiveHeroSlides } from "@/services/content.service";
 
 export const dynamic = "force-dynamic";
 
@@ -39,22 +38,18 @@ export default async function StoreLayout({
     }
   }
 
-  // Slider varsa navbar şeffaf başlar (overlay modu)
-  const [slides, texts] = await Promise.all([
-    getActiveHeroSlides(),
-    getStorefrontTexts(),
-  ]);
+  const texts = await getStorefrontTexts();
 
   return (
     <div className="flex min-h-svh flex-col">
       {maintenance && <PreviewBanner />}
       <a
         href="#ana-icerik"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus: focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
       >
         {texts["common.skipToContent"]}
       </a>
-      <Header overlay={slides.length > 0} />
+      <Header />
       <main id="ana-icerik" className="flex-1">
         {children}
       </main>

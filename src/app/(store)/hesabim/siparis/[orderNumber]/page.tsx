@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { OrderDocumentButton } from "@/components/storefront/order-document-button";
 import { getVerifiedCustomer } from "@/lib/customer-auth";
+import { orderDocumentPath } from "@/lib/orders/document";
+import { displayName } from "@/lib/product";
 import { getCustomerOrder } from "@/lib/customer-orders";
 import { formatPrice } from "@/lib/format";
 import {
@@ -53,7 +56,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-medium sm:text-3xl">{order.orderNumber}</h1>
+          <h1 className="font-heading text-4xl font-medium">{order.orderNumber}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
         </div>
         <span
@@ -63,8 +66,12 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
         </span>
       </div>
 
+      <div className="mt-6">
+        <OrderDocumentButton href={orderDocumentPath(order)} />
+      </div>
+
       {(order.productionStage || paidPayment) && (
-        <div className="mt-8 space-y-2 rounded-md border border-border bg-secondary/40 p-4 text-sm">
+        <div className="mt-8 space-y-2 rounded-2xl border border-border bg-secondary/40 p-4 text-sm">
           {order.productionStage && (
             <p>
               <span className="text-muted-foreground">Üretim durumu: </span>
@@ -90,12 +97,12 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
       )}
 
       <section className="mt-10">
-        <h2 className="font-heading text-lg font-medium">Ürünler</h2>
-        <ul className="mt-3 divide-y divide-border border-y border-border">
+        <h2 className="font-heading text-2xl font-medium">Ürünler</h2>
+        <ul className="mt-3 divide-y divide-rounded-lg border border-y border-border">
           {order.items.map((item) => (
             <li key={item.id} className="flex items-start justify-between gap-4 py-3 text-sm">
               <div>
-                <p>{item.productName}</p>
+                <p>{displayName(item.productName)}</p>
                 <p className="text-xs text-muted-foreground">
                   {item.productCode} · {item.quantity} adet
                 </p>
@@ -118,7 +125,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
 
       <section className="mt-10 grid gap-8 border-t border-border pt-8 sm:grid-cols-2">
         <div>
-          <h2 className="font-heading text-lg font-medium">Teslimat</h2>
+          <h2 className="font-heading text-2xl font-medium">Teslimat</h2>
           <p className="mt-2 text-sm">
             {order.customerFirstName} {order.customerLastName}
           </p>
@@ -126,7 +133,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{address}</p>
         </div>
         <div>
-          <h2 className="font-heading text-lg font-medium">Fatura</h2>
+          <h2 className="font-heading text-2xl font-medium">Fatura</h2>
           {order.invoiceType === "CORPORATE" ? (
             <>
               <p className="mt-2 text-sm">{order.companyName}</p>
@@ -147,7 +154,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
 
       {order.customerNote && (
         <section className="mt-8 border-t border-border pt-8">
-          <h2 className="font-heading text-lg font-medium">Sipariş Notunuz</h2>
+          <h2 className="font-heading text-2xl font-medium">Sipariş Notunuz</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {order.customerNote}
           </p>

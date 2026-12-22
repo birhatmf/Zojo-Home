@@ -49,7 +49,7 @@ export default async function PaymentFailPage({ searchParams }: FailPageProps) {
         <p className="text-xs font-medium tracking-[0.2em] text-destructive uppercase">
           Ödeme Tamamlanamadı
         </p>
-        <h1 className="mt-4 font-heading text-3xl font-medium sm:text-4xl">
+        <h1 className="mt-4 font-heading text-5xl leading-none font-medium sm:text-6xl">
           Ödemeniz alınamadı
         </h1>
         <p className="mt-4 leading-relaxed text-muted-foreground">
@@ -59,13 +59,13 @@ export default async function PaymentFailPage({ searchParams }: FailPageProps) {
         </p>
 
         {lastPayment?.failReason && (
-          <p className="mt-4 rounded-md border border-border bg-secondary/50 px-4 py-2 text-xs text-muted-foreground">
+          <p className="mt-4 rounded-2xl border border-border bg-secondary/50 px-4 py-2 text-xs text-muted-foreground">
             Banka yanıtı: {lastPayment.failReason}
           </p>
         )}
 
         {order && (
-          <div className="mx-auto mt-8 inline-flex flex-col items-center gap-1 rounded-md border border-border bg-secondary/60 px-8 py-5">
+          <div className="mx-auto mt-8 inline-flex flex-col items-center gap-1 rounded-2xl border border-border bg-secondary/60 px-8 py-5">
             <span className="text-xs text-muted-foreground">Sipariş Numaranız</span>
             <span className="font-heading text-2xl font-medium tracking-wide">
               {order.orderNumber}
@@ -85,7 +85,7 @@ export default async function PaymentFailPage({ searchParams }: FailPageProps) {
           )}
           <Link
             href={order ? `/sepet` : "/urunler"}
-            className="inline-flex h-11 items-center justify-center rounded-md border border-border px-8 text-sm font-medium transition-colors hover:bg-muted"
+            className="inline-flex rounded-xl h-11 items-center justify-center border border-border px-8 text-sm font-medium transition-colors hover:bg-muted"
           >
             {order ? "Sepete Dön" : "Ürünleri Keşfet"}
           </Link>

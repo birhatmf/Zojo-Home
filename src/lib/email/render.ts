@@ -34,6 +34,8 @@ export type MailLayoutInput = {
   siteName: string;
   title: string;
   bodyHtml: string;
+  /** Neden gönderildiği; verilmezse sipariş bilgilendirmesi yazar. */
+  note?: string;
   footer: {
     address?: string;
     phone?: string;
@@ -46,6 +48,7 @@ export function renderLayout({
   siteName,
   title,
   bodyHtml,
+  note = "Bu e-posta siparişinizle ilgili işlemsel bir bilgilendirmedir.",
   footer,
 }: MailLayoutInput): string {
   const footerLines = [
@@ -56,10 +59,10 @@ export function renderLayout({
 
   return `<!doctype html>
 <html lang="tr">
-<body style="margin:0;padding:0;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1917;">
+<body style="margin:0;padding:0;background:#f2f5f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#14261d;">
   <div style="max-width:600px;margin:0 auto;padding:24px 16px;">
-    <div style="background:#ffffff;border:1px solid #e7e5e4;border-radius:12px;overflow:hidden;">
-      <div style="padding:20px 24px;border-bottom:1px solid #e7e5e4;">
+    <div style="background:#ffffff;border:1px solid #cdd7cc;border-radius:12px;overflow:hidden;">
+      <div style="padding:20px 24px;background:#17352a;color:#f4f7f2;">
         <span style="font-size:16px;font-weight:600;letter-spacing:.01em;">${escapeHtml(siteName)}</span>
       </div>
       <div style="padding:24px;">
@@ -67,9 +70,9 @@ export function renderLayout({
         ${bodyHtml}
       </div>
     </div>
-    <div style="padding:16px 8px;font-size:12px;line-height:1.6;color:#78716c;text-align:center;">
+    <div style="padding:16px 8px;font-size:12px;line-height:1.6;color:#4d6156;text-align:center;">
       ${footerLines.join(" · ")}
-      <div style="margin-top:8px;">Bu e-posta siparişinizle ilgili işlemsel bir bilgilendirmedir.</div>
+      <div style="margin-top:8px;">${escapeHtml(note)}</div>
     </div>
   </div>
 </body>
@@ -78,7 +81,7 @@ export function renderLayout({
 
 export function renderButton(href: string, label: string): string {
   return `<p style="margin:20px 0 0;">
-    <a href="${escapeHtml(href)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1c1917;color:#ffffff;text-decoration:none;font-size:14px;">${escapeHtml(label)}</a>
+    <a href="${escapeHtml(href)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#c2165a;color:#ffffff;text-decoration:none;font-size:14px;">${escapeHtml(label)}</a>
   </p>`;
 }
 
@@ -87,5 +90,5 @@ export function renderParagraph(text: string): string {
 }
 
 export function renderInfoBox(html: string): string {
-  return `<div style="margin:16px 0;padding:14px 16px;background:#fafaf9;border:1px solid #e7e5e4;border-radius:8px;font-size:14px;line-height:1.65;">${html}</div>`;
+  return `<div style="margin:16px 0;padding:14px 16px;background:#f2f5f0;border:1px solid #cdd7cc;border-radius:8px;font-size:14px;line-height:1.65;">${html}</div>`;
 }

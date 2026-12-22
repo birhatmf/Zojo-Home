@@ -73,7 +73,7 @@ export async function ContactSection() {
       {items.map((item) => {
         const inner = (
           <>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+            <span className="flex size-10 shrink-0 items-center justify-center bg-secondary text-secondary-foreground">
               {item.icon}
             </span>
             <span className="min-w-0">
@@ -86,7 +86,7 @@ export async function ContactSection() {
         );
 
         const className =
-          "flex items-center gap-3 rounded-md border border-border bg-card p-4 transition-colors";
+          "flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors";
 
         return item.href ? (
           <a

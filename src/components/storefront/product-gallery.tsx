@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 type GalleryImage = {
   id: string;
@@ -20,12 +20,13 @@ export function ProductGallery({
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
 
   const active = images[activeIndex];
 
   if (!active) {
     return (
-      <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-muted">
+      <div className="flex aspect-[4/3] items-center justify-center bg-muted">
         <span
           aria-hidden="true"
           className="font-heading text-7xl text-muted-foreground/30 select-none"
@@ -43,49 +44,58 @@ export function ProductGallery({
     dialogRef.current?.showModal();
   }
 
+  function scrollToImage(index: number) {
+    const track = trackRef.current;
+    track?.scrollTo({ left: index * track.clientWidth });
+  }
+
   function step(delta: number) {
     setLightboxIndex((current) => (current + delta + images.length) % images.length);
   }
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => openLightbox(activeIndex)}
-        aria-label="Görseli büyüt"
-        className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-md border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      <div
+        ref={trackRef}
+        onScroll={(event) => {
+          const track = event.currentTarget;
+          setActiveIndex(Math.round(track.scrollLeft / track.clientWidth));
+        }}
+        className="no-scrollbar -mx-4 flex snap-x sm:rounded-3xl snap-mandatory overflow-x-auto sm:mx-0"
       >
-        <Image
-          key={active.id}
-          src={active.url}
-          alt={active.altText || productName}
-          fill
-          sizes="(min-width: 1024px) 55vw, 100vw"
-          className="object-cover"
-          priority
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground opacity-0 shadow-sm transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-        >
-          <ZoomIn className="size-3.5" />
-          Büyüt
-        </span>
-      </button>
+        {images.map((image, index) => (
+          <button
+            key={image.id}
+            type="button"
+            onClick={() => openLightbox(index)}
+            aria-label={`Görsel ${index + 1}, büyüt`}
+            className="relative aspect-[4/5] w-full shrink-0 cursor-zoom-in snap-start overflow-hidden bg-muted focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring sm:aspect-[5/4] lg:aspect-[1/1]"
+          >
+            <Image
+              src={image.url}
+              alt={image.altText || productName}
+              fill
+              sizes="(min-width: 1024px) 55vw, 100vw"
+              className="object-cover"
+              priority={index === 0}
+            />
+          </button>
+        ))}
+      </div>
 
       {images.length > 1 && (
-        <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-6">
+        <div className="mt-2 grid grid-cols-6 gap-2 sm:grid-cols-7">
           {images.map((image, index) => (
             <button
               key={image.id}
               type="button"
-              onClick={() => setActiveIndex(index)}
+              onClick={() => scrollToImage(index)}
               aria-label={`${productName} görsel ${index + 1}`}
               aria-current={index === activeIndex}
-              className={`relative aspect-square overflow-hidden rounded-sm transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 index === activeIndex
-                  ? "ring-2 ring-foreground"
-                  : "opacity-70 hover:opacity-100"
+                  ? "border-accent"
+                  : "border-transparent hover:border-border"
               }`}
             >
               <Image
@@ -103,7 +113,7 @@ export function ProductGallery({
       <dialog
         ref={dialogRef}
         aria-label={`${productName} görseli`}
-        onClose={() => setActiveIndex(lightboxIndex)}
+        onClose={() => scrollToImage(lightboxIndex)}
         onKeyDown={(event) => {
           if (images.length < 2) return;
           if (event.key === "ArrowLeft") step(-1);
@@ -123,14 +133,14 @@ export function ProductGallery({
               width={1600}
               height={1200}
               sizes="92vw"
-              className="max-h-[85svh] w-auto max-w-[92vw] rounded-md object-contain"
+              className="max-h-[85svh] w-auto max-w-[92vw] rounded-2xl object-contain"
             />
 
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Kapat"
-              className="absolute -top-3 -right-3 flex size-10 items-center justify-center rounded-full bg-background text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -141,7 +151,7 @@ export function ProductGallery({
                   type="button"
                   onClick={() => step(-1)}
                   aria-label="Önceki görsel"
-                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-background text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <ChevronLeft aria-hidden="true" className="size-5" />
                 </button>
@@ -149,7 +159,7 @@ export function ProductGallery({
                   type="button"
                   onClick={() => step(1)}
                   aria-label="Sonraki görsel"
-                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-background text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <ChevronRight aria-hidden="true" className="size-5" />
                 </button>

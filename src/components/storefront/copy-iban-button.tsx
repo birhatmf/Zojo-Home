@@ -25,7 +25,7 @@ export function CopyIbanButton({ iban }: { iban: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {copied ? (
         <>

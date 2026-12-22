@@ -5,7 +5,12 @@ import Link from "next/link";
 
 import { loginCustomerAction, registerCustomerAction, type CustomerAuthState } from "@/app/(store)/hesabim/actions";
 
-const inputClass = "w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-ring";
+export const authInputClass =
+  "h-12 w-full border border-input bg-card px-3.5 text-base outline-none focus:border-ring focus:ring-1 focus:ring-ring";
+export const authSubmitClass =
+  "h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground transition-colors hover:bg-accent disabled:opacity-50";
+export const PASSWORD_HINT =
+  "En az 12 karakter; küçük harf, büyük harf, rakam ve simgeden en az üçünü içermelidir.";
 
 export function RegisterForm() {
   const [state, formAction, isPending] = useActionState<CustomerAuthState | undefined, FormData>(
@@ -16,51 +21,49 @@ export function RegisterForm() {
   return (
     <form action={formAction} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Ad *" error={state?.fieldErrors?.firstName}>
-          <input name="firstName" required autoComplete="given-name" className={inputClass} />
-        </Field>
-        <Field label="Soyad *" error={state?.fieldErrors?.lastName}>
-          <input name="lastName" required autoComplete="family-name" className={inputClass} />
-        </Field>
+        <AuthField label="Ad *" error={state?.fieldErrors?.firstName}>
+          <input name="firstName" required autoComplete="given-name" className={authInputClass} />
+        </AuthField>
+        <AuthField label="Soyad *" error={state?.fieldErrors?.lastName}>
+          <input name="lastName" required autoComplete="family-name" className={authInputClass} />
+        </AuthField>
       </div>
-      <Field label="E-posta *" error={state?.fieldErrors?.email}>
-        <input name="email" type="email" required autoComplete="email" className={inputClass} />
-      </Field>
-      <Field label="Telefon (opsiyonel)" error={state?.fieldErrors?.phone}>
+      <AuthField label="E-posta *" error={state?.fieldErrors?.email}>
+        <input name="email" type="email" required autoComplete="email" className={authInputClass} />
+      </AuthField>
+      <AuthField label="Telefon (opsiyonel)" error={state?.fieldErrors?.phone}>
         <input
           name="phone"
           type="tel"
           inputMode="tel"
           placeholder="05xx xxx xx xx"
           autoComplete="tel"
-          className={inputClass}
+          className={authInputClass}
         />
-      </Field>
+      </AuthField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Şifre *" error={state?.fieldErrors?.password}>
+        <AuthField label="Şifre *" error={state?.fieldErrors?.password}>
           <input
             name="password"
             type="password"
             required
             minLength={12}
             autoComplete="new-password"
-            className={inputClass}
+            className={authInputClass}
           />
-        </Field>
-        <Field label="Şifre (tekrar) *" error={state?.fieldErrors?.confirmPassword}>
+        </AuthField>
+        <AuthField label="Şifre (tekrar) *" error={state?.fieldErrors?.confirmPassword}>
           <input
             name="confirmPassword"
             type="password"
             required
             minLength={12}
             autoComplete="new-password"
-            className={inputClass}
+            className={authInputClass}
           />
-        </Field>
+        </AuthField>
       </div>
-      <p className="-mt-1 text-xs text-muted-foreground">
-        En az 12 karakter; küçük harf, büyük harf, rakam ve simgeden en az üçünü içermelidir.
-      </p>
+      <p className="text-sm text-muted-foreground">{PASSWORD_HINT}</p>
 
       <label className="flex cursor-pointer items-start gap-2 text-xs">
         <input
@@ -80,16 +83,12 @@ export function RegisterForm() {
         <p className="text-xs text-destructive">{state.fieldErrors.acceptKvkk}</p>
       )}
 
-      {state?.error && (
-        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
+      <AuthError message={state?.error} />
 
       <button
         type="submit"
         disabled={isPending}
-        className="h-11 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50"
+        className={authSubmitClass}
       >
         {isPending ? "Hesap oluşturuluyor..." : "Üye Ol"}
       </button>
@@ -113,29 +112,33 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   return (
     <form action={formAction} className="space-y-4">
       {redirectTo && <input type="hidden" name="redirectTo" value={redirectTo} />}
-      <Field label="E-posta *" error={state?.fieldErrors?.email}>
-        <input name="email" type="email" required autoComplete="email" className={inputClass} />
-      </Field>
-      <Field label="Şifre *" error={state?.fieldErrors?.password}>
+      <AuthField label="E-posta *" error={state?.fieldErrors?.email}>
+        <input name="email" type="email" required autoComplete="email" className={authInputClass} />
+      </AuthField>
+      <AuthField label="Şifre *" error={state?.fieldErrors?.password}>
         <input
           name="password"
           type="password"
           required
           autoComplete="current-password"
-          className={inputClass}
+          className={authInputClass}
         />
-      </Field>
+      </AuthField>
+      <p className="-mt-2 text-right">
+        <Link
+          href="/sifremi-unuttum"
+          className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 hover:text-accent"
+        >
+          Şifremi unuttum
+        </Link>
+      </p>
 
-      {state?.error && (
-        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
+      <AuthError message={state?.error} />
 
       <button
         type="submit"
         disabled={isPending}
-        className="h-11 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50"
+        className={authSubmitClass}
       >
         {isPending ? "Giriş yapılıyor..." : "Giriş Yap"}
       </button>
@@ -150,7 +153,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   );
 }
 
-function Field({
+export function AuthField({
   label,
   error,
   children,
@@ -161,9 +164,21 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm text-muted-foreground">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
       {children}
-      {error && <span className="mt-1.5 block text-xs text-destructive">{error}</span>}
+      {error && <span role="alert" className="mt-1.5 block text-sm text-destructive">{error}</span>}
     </label>
+  );
+}
+
+export function AuthError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p
+      role="alert"
+      className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+    >
+      {message}
+    </p>
   );
 }

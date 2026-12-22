@@ -45,11 +45,16 @@ export async function Footer() {
     settings.kepAddress && `KEP: ${settings.kepAddress}`,
   ].filter(Boolean) as string[];
 
+  // Bilgi girilmemişse boş başlık göstermeyiz.
+  const hasPaymentInfo = Boolean(
+    settings.paymentLogosUrl || settings.paymentProvider || settings.etbisUrl || settings.etbisQrUrl,
+  );
+
   return (
-    <footer className="mt-auto border-t border-border bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+    <footer className="mt-auto bg-primary text-primary-foreground">
+      <div className="wrap grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]">
         <div>
-          <div className="font-heading text-lg font-medium tracking-[0.18em] uppercase">
+          <div className="font-heading text-3xl font-semibold">
             {settings.footerLogoUrl ? (
               <Image
                 src={settings.footerLogoUrl}
@@ -78,7 +83,7 @@ export async function Footer() {
                       href={settings[key]}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-primary-foreground/70 transition-colors hover:text-primary-foreground"
+                      className="text-sm text-primary-foreground/80 transition-colors hover:text-primary-foreground"
                     >
                       {label}
                     </a>
@@ -92,13 +97,13 @@ export async function Footer() {
           <div>
             {groups.map((group, index) => (
               <div key={group.id} className={index > 0 ? "mt-8" : undefined}>
-                <p className="text-sm font-medium tracking-wide">{group.title}</p>
+                <p className="font-heading text-xl font-semibold">{group.title}</p>
                 <ul className="mt-3 space-y-2.5">
                   {group.links.map((link) => (
                     <li key={link.id}>
                       <Link
                         href={link.url}
-                        className="text-sm text-primary-foreground/70 transition-colors hover:text-primary-foreground"
+                        className="text-sm text-primary-foreground/80 transition-colors hover:text-primary-foreground"
                       >
                         {link.label}
                       </Link>
@@ -111,7 +116,7 @@ export async function Footer() {
         )}
 
         <div>
-          <p className="text-sm font-medium tracking-wide">{contactHeading}</p>
+          <p className="font-heading text-xl font-semibold">{contactHeading}</p>
           <ul className="mt-3 space-y-3 text-sm text-primary-foreground/70">
             {address && (
               <li className="flex items-start gap-2.5">
@@ -160,13 +165,14 @@ export async function Footer() {
               </li>
             )}
             {settings.workingHours && (
-              <li className="text-primary-foreground/60">{settings.workingHours}</li>
+              <li className="text-primary-foreground/70">{settings.workingHours}</li>
             )}
           </ul>
         </div>
 
+        {hasPaymentInfo && (
         <div>
-          <p className="text-sm font-medium tracking-wide">Güvenli Alışveriş</p>
+          <p className="font-heading text-xl font-semibold">Güvenli Alışveriş</p>
           <div className="mt-3 space-y-4">
             {settings.paymentLogosUrl && (
               <div>
@@ -182,7 +188,7 @@ export async function Footer() {
               </div>
             )}
             {settings.paymentProvider && (
-              <p className="text-xs text-primary-foreground/60">
+              <p className="text-xs text-primary-foreground/70">
                 Ödemeler {settings.paymentProvider} altyapısı ve 3D Secure ile
                 güvenle alınır.
               </p>
@@ -205,7 +211,7 @@ export async function Footer() {
                       href={settings.etbisUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-primary-foreground/70 underline-offset-4 transition-colors hover:text-primary-foreground hover:underline"
+                      className="text-xs text-primary-foreground/80 underline-offset-4 transition-colors hover:text-primary-foreground hover:underline"
                     >
                       Doğrulama bilgilerini görüntüle
                     </a>
@@ -215,18 +221,19 @@ export async function Footer() {
             ) : null}
           </div>
         </div>
+        )}
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+        <div className="wrap py-6 pb-24 lg:pr-28 lg:pb-6">
           {imprint.length > 0 && (
-            <p className="text-xs text-primary-foreground/40">{imprint.join(" · ")}</p>
+            <p className="text-xs text-primary-foreground/70">{imprint.join(" · ")}</p>
           )}
           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-primary-foreground/50">
+            <p className="text-xs text-primary-foreground/70">
               {settings.footerCopyright || `© ${new Date().getFullYear()} ${siteName}`}
             </p>
-            <CookiePreferencesLink className="self-start text-xs text-primary-foreground/50 underline-offset-4 transition-colors hover:text-primary-foreground sm:self-auto" />
+            <CookiePreferencesLink className="self-start text-xs text-primary-foreground/80 underline-offset-4 transition-colors hover:text-primary-foreground sm:self-auto" />
           </div>
         </div>
       </div>

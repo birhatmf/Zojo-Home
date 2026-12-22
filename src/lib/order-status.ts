@@ -41,6 +41,8 @@ export const ORDER_STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
 
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("tr-TR", {
+    // Sunucunun saat dilimi ne olursa olsun (VPS genelde UTC) Türkiye saati.
+    timeZone: "Europe/Istanbul",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

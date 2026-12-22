@@ -153,3 +153,24 @@ export function removeFromCart(productId: string) {
 export function clearCart() {
   commit([]);
 }
+
+// ---------- Açılır sepet ----------
+
+let cartOpen = false;
+const openListeners = new Set<() => void>();
+
+export function setCartOpen(open: boolean) {
+  cartOpen = open;
+  openListeners.forEach((listener) => listener());
+}
+
+export function useCartOpen(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      openListeners.add(listener);
+      return () => openListeners.delete(listener);
+    },
+    () => cartOpen,
+    () => false,
+  );
+}
