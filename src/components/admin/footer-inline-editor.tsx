@@ -47,7 +47,7 @@ export function FooterInlineEditor({
         </span>
       </div>
 
-      <footer className="bg-primary text-primary-foreground">
+      <footer className="bg-blush text-foreground">
         <div className="grid gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           {/* Marka / açıklama — Ayarlar → Firma & Marka'da yönetilir (salt okunur önizleme) */}
           <div>
@@ -55,7 +55,7 @@ export function FooterInlineEditor({
               {siteShortName || "Pink Home"}
             </div>
             {settings.siteDescription && (
-              <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/70">
+              <p className="mt-4 max-w-xs text-sm leading-relaxed text-foreground/75">
                 {settings.siteDescription}
               </p>
             )}
@@ -64,14 +64,14 @@ export function FooterInlineEditor({
                 {socials.map(
                   ({ key }) =>
                     settings[key] && (
-                      <span key={key} className="text-sm text-primary-foreground/70">
+                      <span key={key} className="text-sm text-foreground/75">
                         {settings[key]}
                       </span>
                     ),
                 )}
               </div>
             ) : null}
-            <p className="mt-4 text-[11px] leading-snug text-primary-foreground/50">
+            <p className="mt-4 text-[11px] leading-snug text-foreground/75">
               Marka adı, açıklama ve sosyal medya: Ayarlar → Firma &amp; Marka / İletişim
             </p>
           </div>
@@ -101,7 +101,7 @@ export function FooterInlineEditor({
                             url: link.url,
                             sortOrder: String(link.sortOrder),
                           }}
-                          className="text-sm text-primary-foreground/70"
+                          className="text-sm text-foreground/75"
                         />
                       </li>
                     ))}
@@ -121,7 +121,7 @@ export function FooterInlineEditor({
               valueField="value"
               className="text-sm font-medium tracking-wide"
             />
-            <ul className="mt-3 space-y-3 text-sm text-primary-foreground/70">
+            <ul className="mt-3 space-y-3 text-sm text-foreground/75">
               {settings.address && (
                 <li className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 size-4 shrink-0" />
@@ -147,10 +147,10 @@ export function FooterInlineEditor({
                 </li>
               )}
               {settings.workingHours && (
-                <li className="text-primary-foreground/60">{settings.workingHours}</li>
+                <li className="text-foreground/75">{settings.workingHours}</li>
               )}
             </ul>
-            <p className="mt-4 text-[11px] leading-snug text-primary-foreground/50">
+            <p className="mt-4 text-[11px] leading-snug text-foreground/75">
               Adres, telefon ve e-posta: Ayarlar → İletişim
             </p>
           </div>
@@ -163,7 +163,7 @@ export function FooterInlineEditor({
             value={settings.footerCopyright ?? ""}
             hiddenFields={{ key: "footerCopyright" }}
             valueField="value"
-            className="mx-auto block max-w-6xl px-4 py-5 text-xs text-primary-foreground/50 sm:px-6"
+            className="mx-auto block max-w-6xl px-4 py-5 text-xs text-foreground/75 sm:px-6"
           />
         </div>
       </footer>

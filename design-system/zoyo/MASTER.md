@@ -24,3 +24,7 @@ Başlık Ysabeau Office, metin Hanken Grotesk. Büyük harfe çevirme (`uppercas
 - Ölçü çizgisi yalnızca gerçek ürün ölçüsüyle gösterilir.
 - Dokunma alanı en az 44 px, form yazısı 16 px.
 - Bölümler `wrap` ile hizalanır.
+
+## Alt bölüm (footer)
+
+Tek zemin (`blush`), tek sahne: bilgiler üstte, gravür aynı zeminden doğar. Ayrı renkli bant ekleme. Çizim iki mürekkep: çam `#17352a`, begonvil `#c2165a`. Dosyalar `src/assets/footer/`, mobil ve geniş ayrı.
