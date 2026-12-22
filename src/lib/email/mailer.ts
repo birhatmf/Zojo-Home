@@ -7,11 +7,18 @@ import "server-only";
  */
 const DEFAULT_BASE_URL = "http://127.0.0.1:3900";
 
+export type MailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+};
+
 export type SendMailInput = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: MailAttachment[];
 };
 
 export function isMailEnabled(): boolean {
@@ -47,6 +54,16 @@ export async function sendMail(input: SendMailInput): Promise<string> {
       html: input.html,
       text: input.text,
       mailboxId,
+      // Standart biçim: içerik base64 olarak gönderilir.
+      ...(input.attachments?.length
+        ? {
+            attachments: input.attachments.map((file) => ({
+              filename: file.filename,
+              content: file.content.toString("base64"),
+              contentType: file.contentType,
+            })),
+          }
+        : {}),
     }),
     signal: AbortSignal.timeout(15_000),
   });

@@ -45,6 +45,8 @@ export async function getCustomerOrder(customerId: string, orderNumber: string) 
       paidAt: true,
       productionStage: true,
       productionNote: true,
+      shippingCarrier: true,
+      trackingNumber: true,
       customerNote: true,
       customerFirstName: true,
       customerLastName: true,

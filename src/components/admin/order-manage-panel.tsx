@@ -32,7 +32,7 @@ export function OrderManagePanel({
   return (
     <div className="space-y-4">
       {/* Durum değişimi — CANCELLED iptal formuna yönlendirir */}
-      <div className="rounded-md border border-border bg-card p-5 lg:sticky lg:top-24">
+      <div className="rounded-md border border-border bg-card p-5">
         <h2 className="text-sm font-medium">Sipariş Yönetimi</h2>
         <label className="mt-4 block">
           <span className="mb-1.5 block text-xs text-muted-foreground">Durum</span>

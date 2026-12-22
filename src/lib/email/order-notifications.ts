@@ -4,8 +4,36 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings } from "@/lib/settings";
 
-import { buildOrderEmail, type OrderEmailType } from "./order-templates";
-import { isMailEnabled, sendMail } from "./mailer";
+import { getOrderDocument } from "@/lib/orders/document";
+import { renderOrderPdf } from "@/lib/orders/order-pdf";
+
+import { buildOrderEmail, WITH_BANK, type OrderEmailType } from "./order-templates";
+import { isMailEnabled, sendMail, type MailAttachment } from "./mailer";
+
+/** Bu mail türlerine sipariş belgesi (PDF) eklenir. */
+const PDF_TYPES: OrderEmailType[] = ["ORDER_RECEIVED", "PAYMENT_PENDING", "PAID"];
+
+/** PDF üretilemezse mail yine gider; belge en son sayfadan indirilebilir. */
+async function orderPdfAttachment(order: {
+  orderNumber: string;
+  accessToken: string;
+}): Promise<MailAttachment[]> {
+  try {
+    const document = await getOrderDocument(order.orderNumber, order.accessToken);
+    if (!document) return [];
+    const pdf = await renderOrderPdf(document);
+    return [
+      {
+        filename: `siparis-${order.orderNumber}.pdf`,
+        content: pdf,
+        contentType: "application/pdf",
+      },
+    ];
+  } catch (error) {
+    console.error(`[order-email] PDF eki üretilemedi (${order.orderNumber})`, error);
+    return [];
+  }
+}
 
 /** Hangi sipariş durumu müşteriye e-posta gönderir. null = gönderilmez. */
 const STATUS_EMAIL: Record<OrderStatus, OrderEmailType | null> = {
@@ -77,7 +105,22 @@ async function deliver(
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: true },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: {
+                productionTime: true,
+                images: {
+                  orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }],
+                  take: 1,
+                  select: { url: true },
+                },
+              },
+            },
+          },
+        },
+      },
     });
     if (!order) return { ok: false, error: "Sipariş bulunamadı." };
 
@@ -91,14 +134,14 @@ async function deliver(
     }
 
     const bankAccounts =
-      type === "PAYMENT_PENDING"
+      WITH_BANK.includes(type)
         ? await prisma.bankAccount.findMany({
             where: { active: true },
             orderBy: [{ sortOrder: "asc" }, { bankName: "asc" }],
           })
         : [];
 
-    if (type === "PAYMENT_PENDING" && bankAccounts.length === 0) {
+    if (WITH_BANK.includes(type) && bankAccounts.length === 0) {
       if (persist) {
         await record(orderId, type, "SKIPPED", {
           error: "Aktif banka hesabı yok",
@@ -108,12 +151,14 @@ async function deliver(
     }
 
     const settings = await getSiteSettings();
+    const attachments = PDF_TYPES.includes(type) ? await orderPdfAttachment(order) : [];
     const content = buildOrderEmail({
       type,
       order,
       settings,
       bankAccounts,
       customNote,
+      attached: attachments.length > 0,
     });
 
     const providerId = await sendMail({
@@ -121,6 +166,7 @@ async function deliver(
       subject: content.subject,
       html: content.html,
       text: content.text,
+      attachments,
     });
 
     if (persist) {
@@ -142,6 +188,14 @@ async function deliver(
     }
     return { ok: false, error: message };
   }
+}
+
+/** Zamanlanmış mailler (hatırlatma, memnuniyet); sipariş başına bir kez gider. */
+export async function sendScheduledOrderEmail(
+  orderId: string,
+  type: "PAYMENT_REMINDER" | "REVIEW_REQUEST",
+): Promise<DeliverResult> {
+  return deliver(orderId, type);
 }
 
 /** Admin panelinden elle/tekrar e-posta gönderimi. */

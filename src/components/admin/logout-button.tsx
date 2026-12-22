@@ -12,7 +12,7 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
       type="button"
       disabled={isPending}
       onClick={() => startTransition(() => logoutAction())}
-      className={`mt-2 text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-50 ${
+      className={`mt-2 min-h-10 text-sm text-primary-foreground/80 underline-offset-4 transition-colors hover:text-primary-foreground hover:underline disabled:opacity-50 ${
         compact ? "mt-0" : ""
       }`}
     >

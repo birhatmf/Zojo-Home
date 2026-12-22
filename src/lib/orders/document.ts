@@ -28,7 +28,20 @@ export async function getOrderDocument(orderNumber: string, accessToken: string)
     where: { orderNumber, accessToken },
     include: {
       items: {
-        include: { product: { select: { material: true, dimensions: true, productionTime: true } } },
+        include: {
+          product: {
+            select: {
+              material: true,
+              dimensions: true,
+              productionTime: true,
+              images: {
+                orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }],
+                take: 1,
+                select: { url: true },
+              },
+            },
+          },
+        },
       },
       payments: {
         where: { status: "PAID" },
@@ -90,6 +103,8 @@ export async function getOrderDocument(orderNumber: string, accessToken: string)
     contracts,
     address: orderAddress(order),
     details: contractData.items.map((item) => item.details),
+    /** Her kalemin kapak fotoğrafı (yoksa null); sıra `order.items` ile aynı. */
+    photos: order.items.map((item) => item.product?.images[0]?.url ?? null),
     paymentLabel: PAYMENT_LABELS[method],
     acceptedAt: typeof terms.acceptedAt === "string" ? new Date(terms.acceptedAt) : null,
     notes: Array.isArray(terms.orderNotes)

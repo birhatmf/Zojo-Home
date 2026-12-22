@@ -6,6 +6,7 @@ import { OrderDocumentButton } from "@/components/storefront/order-document-butt
 import { getVerifiedCustomer } from "@/lib/customer-auth";
 import { orderDocumentPath } from "@/lib/orders/document";
 import { displayName } from "@/lib/product";
+import { carrierLabel, trackingUrl } from "@/lib/shipping";
 import { getCustomerOrder } from "@/lib/customer-orders";
 import { formatPrice } from "@/lib/format";
 import {
@@ -37,6 +38,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
   if (!order) notFound();
 
   const paidPayment = order.payments[0];
+  const tracking = trackingUrl(order);
   const address = [
     order.address,
     `${order.district} / ${order.city}`,
@@ -70,7 +72,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
         <OrderDocumentButton href={orderDocumentPath(order)} />
       </div>
 
-      {(order.productionStage || paidPayment) && (
+      {(order.productionStage || paidPayment || order.shippingCarrier) && (
         <div className="mt-8 space-y-2 rounded-2xl border border-border bg-secondary/40 p-4 text-sm">
           {order.productionStage && (
             <p>
@@ -85,6 +87,26 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailProp
               {paidPayment.installment && paidPayment.installment > 1
                 ? ` · ${paidPayment.installment} taksit`
                 : ""}
+            </p>
+          )}
+          {order.shippingCarrier && (
+            <p>
+              <span className="text-muted-foreground">Kargo: </span>
+              {carrierLabel(order)}
+              {order.trackingNumber && ` · ${order.trackingNumber}`}
+              {tracking && (
+                <>
+                  {" · "}
+                  <a
+                    href={tracking}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline underline-offset-4 hover:text-accent"
+                  >
+                    Takip et
+                  </a>
+                </>
+              )}
             </p>
           )}
           {order.productionNote && (

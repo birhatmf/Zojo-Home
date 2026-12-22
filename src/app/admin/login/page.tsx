@@ -18,16 +18,19 @@ export default async function AdminLoginPage() {
   const settings = await getSiteSettings();
 
   return (
-    <div className="flex min-h-svh items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center">
-          <p className="font-heading text-xl font-medium">
-            {settings.siteShortName || "Pink Home"}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">Yönetim Paneli</p>
-        </div>
-        <div className="mt-8 rounded-md border border-border bg-card p-6">
-          <LoginForm />
+    <div className="grid min-h-svh lg:grid-cols-[5fr_7fr]">
+      <div className="flex flex-col justify-between bg-primary px-6 py-10 text-primary-foreground sm:px-10 lg:py-14">
+        <p className="font-heading text-2xl font-semibold">{settings.siteName || "Pink Home"}</p>
+        <p className="mt-10 max-w-sm font-heading text-4xl leading-[1.05] font-medium sm:text-5xl lg:mt-0">
+          Atölye bugün ne yapıyor?
+        </p>
+      </div>
+      <div className="flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-sm">
+          <h1 className="font-heading text-3xl font-medium">Yönetim paneline giriş</h1>
+          <div className="mt-8">
+            <LoginForm />
+          </div>
         </div>
       </div>
     </div>

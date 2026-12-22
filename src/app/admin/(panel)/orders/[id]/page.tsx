@@ -6,6 +6,7 @@ import { MessageCircle } from "lucide-react";
 
 import {
   deleteOrderAction,
+  saveShippingAction,
   updateOrderContactAction,
 } from "@/app/admin/(panel)/orders/actions";
 import { requireAdmin } from "@/lib/auth";
@@ -24,6 +25,7 @@ import { OrderManagePanel } from "@/components/admin/order-manage-panel";
 import { OrderNotes } from "@/components/admin/order-notes";
 import { PrintButton } from "@/components/admin/print-button";
 import { orderDocumentPath } from "@/lib/orders/document";
+import { CARRIERS } from "@/lib/shipping";
 import { CopyIbanButton } from "@/components/storefront/copy-iban-button";
 
 type OrderDetailPageProps = {
@@ -512,6 +514,45 @@ export default async function AdminOrderDetailPage({ params }: OrderDetailPagePr
             currentStatus={order.status}
             adminNote={order.adminNote}
           />
+
+          {/* Kargo bilgisi */}
+          <form action={saveShippingAction} className="mt-4 rounded-md border border-border bg-card p-5">
+            <input type="hidden" name="orderId" value={order.id} />
+            <h2 className="text-sm font-medium">Kargo / nakliye</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              &quot;Gönderildi&quot; durumuna geçmeden önce kaydedin; müşteriye giden mailde yer alır.
+            </p>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-xs text-muted-foreground">Firma</span>
+              <select
+                name="carrier"
+                defaultValue={order.shippingCarrier ?? ""}
+                className="h-9 w-full border border-input bg-background px-2.5 text-sm outline-none focus:border-ring"
+              >
+                <option value="">Seçilmedi</option>
+                {Object.entries(CARRIERS).map(([code, carrier]) => (
+                  <option key={code} value={code}>
+                    {carrier.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-3 block">
+              <span className="mb-1.5 block text-xs text-muted-foreground">Takip numarası</span>
+              <input
+                name="trackingNumber"
+                maxLength={60}
+                defaultValue={order.trackingNumber ?? ""}
+                className="h-9 w-full border border-input bg-background px-2.5 text-sm outline-none focus:border-ring"
+              />
+            </label>
+            <button
+              type="submit"
+              className="mt-4 h-9 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+            >
+              Kargo bilgisini kaydet
+            </button>
+          </form>
 
           {/* Tekrar / manuel e-posta gönderimi */}
           <div className="mt-4">

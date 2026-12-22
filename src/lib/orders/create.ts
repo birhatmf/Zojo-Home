@@ -29,6 +29,8 @@ export type CreateOrderContext = {
   // Giriş yapmış üyenin kimliği (oturumdan okunur). Misafir siparişte null.
   // İstemciden asla alınmaz; API route'u oturumu kendisi doğrular.
   customerId?: string | null;
+  // Kart ödemesinde sipariş ödeme onayını bekler; havalede talep olarak açılır.
+  status?: "PENDING" | "PAYMENT_PENDING";
 };
 
 export type CreatedOrder = {
@@ -163,7 +165,7 @@ export async function createOrderFromCart(
         invoiceAddress: input.invoiceAddress || null,
         subtotal: subtotal.toFixed(2),
         total: subtotal.toFixed(2),
-        status: "PENDING",
+        status: context.status ?? "PENDING",
         customerNote: input.note || null,
         marketingConsent: input.acceptMarketing === true,
         acceptedTerms: {

@@ -2,13 +2,17 @@ import "server-only";
 
 import path from "node:path";
 
+import { readFile } from "node:fs/promises";
+
 import PDFDocument from "pdfkit";
+import sharp from "sharp";
 
 import { formatPrice } from "@/lib/format";
 import { formatDate, ORDER_STATUS_LABELS } from "@/lib/order-status";
 import type { OrderDocument } from "@/lib/orders/document";
 import { htmlToBlocks } from "@/lib/orders/html-blocks";
 import { displayName } from "@/lib/product";
+import { mediaDir } from "@/lib/storage";
 
 const font = (file: string) => path.join(process.cwd(), "public", "fonts", file);
 
@@ -26,7 +30,30 @@ const money = (value: Parameters<typeof formatPrice>[0]) => tl(formatPrice(value
 /** T.C. kimlik no belgede açık yazılmaz: belge paylaşılabilir. */
 const maskTc = (value: string) => `${value.slice(0, 3)}******${value.slice(-2)}`;
 
-export function renderOrderPdf(document: OrderDocument): Promise<Buffer> {
+const PHOTO = 52;
+
+/**
+ * Ürün fotoğrafını PDF'in okuyabildiği JPEG'e çevirir (PDF, WebP/AVIF
+ * göremez). Bulunamazsa ya da bozuksa belge fotoğrafsız üretilir.
+ */
+async function loadPhoto(url: string | null): Promise<Buffer | null> {
+  if (!url) return null;
+  const file = path.basename(url);
+  if (!/^[a-z0-9._-]+$/i.test(file)) return null;
+  try {
+    const source = await readFile(path.join(mediaDir(), file));
+    return await sharp(source)
+      .rotate()
+      .resize(160, 160, { fit: "cover" })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+export async function renderOrderPdf(document: OrderDocument): Promise<Buffer> {
+  const photos = await Promise.all(document.photos.map(loadPhoto));
   const { order, settings, contracts, bankAccounts } = document;
   const siteName = settings.siteName || "Pink Home";
   const pdf = new PDFDocument({
@@ -137,16 +164,20 @@ export function renderOrderPdf(document: OrderDocument): Promise<Buffer> {
   cells(y, "Adet", "Birim fiyat", "Tutar");
   pdf.moveDown(0.5);
   order.items.forEach((item, index) => {
-    ensure(48);
+    const photo = photos[index];
+    const indent = photo ? PHOTO + 12 : 0;
+    const textWidth = nameWidth - 10 - indent;
+    ensure(photo ? PHOTO + 16 : 48);
     y = pdf.y;
-    pdf.font("bold").fontSize(10.5).fillColor(INK).text(displayName(item.productName), MARGIN, y, { width: nameWidth - 10 });
+    if (photo) pdf.image(photo, MARGIN, y, { fit: [PHOTO, PHOTO] });
+    pdf.font("bold").fontSize(10.5).fillColor(INK).text(displayName(item.productName), MARGIN + indent, y, { width: textWidth });
     pdf.font("body").fontSize(9).fillColor(MUTED).text(
       [item.productCode, document.details[index]].filter(Boolean).join(" · "),
-      MARGIN,
+      MARGIN + indent,
       pdf.y + 1,
-      { width: nameWidth - 10 },
+      { width: textWidth },
     );
-    const end = pdf.y;
+    const end = Math.max(pdf.y, photo ? y + PHOTO : 0);
     pdf.fontSize(10.5).fillColor(INK);
     cells(y, String(item.quantity), money(item.unitPrice), money(item.totalPrice));
     pdf.y = end + 7;

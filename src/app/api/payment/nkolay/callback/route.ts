@@ -274,15 +274,16 @@ export async function POST(request: NextRequest) {
     return redirectTo(request, orderResultPath(payment.order, true, true));
   }
 
+  // Kart siparişi ödeme onayını bekleyen durumda açılır (PAYMENT_PENDING).
   const orderUpdate = await prisma.order.updateMany({
-    where: { id: payment.orderId, status: "PENDING" },
+    where: { id: payment.orderId, status: { in: ["PENDING", "PAYMENT_PENDING"] } },
     data: { status: "PAID", paidAt },
   });
 
   if (orderUpdate.count > 0) {
     // PAID e-postası OrderEmail unique anahtarıyla bir kez gönderilir.
     after(() => notifyOrderStatusChanged(payment.orderId, "PAID"));
-    after(() => notifyNewOrderTelegram(payment.orderId));
+    after(() => notifyNewOrderTelegram(payment.orderId, "paid"));
   }
 
   console.log("Nkolay callback: ödeme onaylandı.", {

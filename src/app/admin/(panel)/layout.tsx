@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { requireAdmin } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: { default: "Yönetim Paneli", template: "%s | Yönetim Paneli" },
@@ -16,46 +17,29 @@ export default async function AdminPanelLayout({
   children: React.ReactNode;
 }) {
   const admin = await requireAdmin();
+  const pendingOrders = await prisma.order.count({ where: { status: "PENDING" } });
 
   return (
-    <div className="flex min-h-svh">
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-card px-4 py-6 lg:flex">
-        <Link href="/admin" className="px-3 font-heading text-base font-medium">
-          Panel
-        </Link>
-        <div className="mt-8 flex flex-1 flex-col">
-          <AdminNav role={admin.role} />
-          <div className="mt-auto border-t border-border pt-4">
-            <p className="px-3 text-xs text-muted-foreground">@{admin.username}</p>
-            <div className="mt-2 px-3">
-              <LogoutButton />
-            </div>
-          </div>
+    <div className="flex min-h-svh flex-col bg-background lg:flex-row print:block">
+      <aside className="flex flex-col bg-primary text-primary-foreground lg:sticky lg:top-0 lg:h-svh lg:w-60 lg:shrink-0 lg:overflow-y-auto lg:px-3 lg:py-6 print:hidden">
+        <div className="flex h-14 items-center justify-between px-4 lg:h-auto lg:px-3">
+          <Link href="/admin" className="font-heading text-xl font-semibold">
+            Pink Home
+          </Link>
+          <span className="lg:hidden">
+            <LogoutButton compact />
+          </span>
+        </div>
+        <div className="no-scrollbar overflow-x-auto px-3 pb-3 lg:mt-8 lg:flex-1 lg:overflow-visible lg:px-0">
+          <AdminNav role={admin.role} pendingOrders={pendingOrders} />
+        </div>
+        <div className="hidden border-t border-primary-foreground/20 px-3 pt-4 lg:mt-8 lg:block">
+          <p className="text-sm font-medium">{admin.name}</p>
+          <p className="text-xs text-primary-foreground/70">@{admin.username}</p>
+          <LogoutButton />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
-          <Link href="/admin" className="font-heading text-sm font-medium">
-            Panel
-          </Link>
-          <LogoutButton compact />
-        </header>
-        <div className="border-b border-border bg-card lg:hidden">
-          <div className="overflow-x-auto px-4 py-2">
-            <AdminNavMobileWrapper role={admin.role} />
-          </div>
-        </div>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
-      </div>
-    </div>
-  );
-}
-
-function AdminNavMobileWrapper({ role }: { role: "ADMIN" | "EDITOR" }) {
-  // Mobilde yatay kaydırılabilir menü
-  return (
-    <div className="flex min-w-max gap-1 [&_nav]:flex [&_nav]:flex-row [&_nav]:gap-1">
-      <AdminNav role={role} />
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
     </div>
   );
 }

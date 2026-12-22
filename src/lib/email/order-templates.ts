@@ -1,9 +1,14 @@
 import type { BankAccount, Order, OrderItem } from "@/generated/prisma/client";
+import { estimatedReadyDate } from "@/lib/business-days";
+import { whatsappUrl } from "@/lib/format";
+import { displayName } from "@/lib/product";
 import type { SiteSettings } from "@/lib/settings";
+import { carrierLabel, trackingUrl } from "@/lib/shipping";
 
 import {
   escapeHtml,
   formatTRY,
+  renderButton,
   renderInfoBox,
   renderLayout,
   renderParagraph,
@@ -15,9 +20,15 @@ export type OrderEmailType =
   | "PAID"
   | "SHIPPED"
   | "COMPLETED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "PAYMENT_REMINDER"
+  | "REVIEW_REQUEST";
 
-type OrderWithItems = Order & { items: OrderItem[] };
+type OrderWithItems = Order & {
+  items: (OrderItem & {
+    product: { productionTime: string | null; images: { url: string }[] } | null;
+  })[];
+};
 
 type BuildInput = {
   type: OrderEmailType;
@@ -26,6 +37,8 @@ type BuildInput = {
   bankAccounts: BankAccount[];
   /** Adminin "tekrar mail gönder" sırasında eklediği, müşteriye görünen not. */
   customNote?: string | null;
+  /** PDF sipariş belgesi bu e-postaya eklendiyse true. */
+  attached?: boolean;
 };
 
 export type OrderEmailContent = {
@@ -34,22 +47,29 @@ export type OrderEmailContent = {
   text: string;
 };
 
+/** Banka hesaplarının yazıldığı mailler. */
+export const WITH_BANK: OrderEmailType[] = ["PAYMENT_PENDING", "PAYMENT_REMINDER"];
+
 const SUBJECTS: Record<OrderEmailType, (orderNumber: string) => string> = {
   ORDER_RECEIVED: (number) => `Siparişiniz alındı · ${number}`,
   PAYMENT_PENDING: (number) => `Ödeme bilgileri · ${number}`,
   PAID: (number) => `Ödemeniz alındı · ${number}`,
-  SHIPPED: (number) => `Siparişiniz kargoda · ${number}`,
+  SHIPPED: (number) => `Siparişiniz yola çıktı · ${number}`,
   COMPLETED: (number) => `Teslimat tamamlandı · ${number}`,
   CANCELLED: (number) => `Siparişiniz iptal edildi · ${number}`,
+  PAYMENT_REMINDER: (number) => `Ödemenizi bekliyoruz · ${number}`,
+  REVIEW_REQUEST: (number) => `Yeni mobilyanız nasıl? · ${number}`,
 };
 
 const TITLES: Record<OrderEmailType, string> = {
   ORDER_RECEIVED: "Siparişiniz alındı",
   PAYMENT_PENDING: "Ödeme bilgileri",
   PAID: "Ödemeniz alındı",
-  SHIPPED: "Siparişiniz kargoda",
+  SHIPPED: "Siparişiniz yola çıktı",
   COMPLETED: "Teslimat tamamlandı",
   CANCELLED: "Siparişiniz iptal edildi",
+  PAYMENT_REMINDER: "Ödemenizi bekliyoruz",
+  REVIEW_REQUEST: "Yeni mobilyanız nasıl?",
 };
 
 function siteUrl(): string {
@@ -77,12 +97,54 @@ function addressLine(order: OrderWithItems): string {
   return `${order.address}, ${order.district}/${order.city}${postal}`;
 }
 
+/**
+ * Fotoğraf `_next/image` üzerinden gider: görseller WebP, bazı e-posta
+ * istemcileri (Outlook) WebP açamaz; bu adres onlara JPEG verir.
+ */
+function photoHtml(item: OrderWithItems["items"][number]): string {
+  const url = item.product?.images[0]?.url;
+  if (!url?.startsWith("/")) return "";
+  const src = `${siteUrl()}/_next/image?url=${encodeURIComponent(url)}&w=128&q=75`;
+  return `<img src="${escapeHtml(src)}" width="64" height="64" alt="" style="float:left;width:64px;height:64px;object-fit:cover;border-radius:10px;margin:0 12px 0 0;" />`;
+}
+
+/** İptal nedeni admin notunun içinde tutulur; notun kalanı müşteriye gitmez. */
+function cancelReason(adminNote: string | null): string | null {
+  const marker = "İptal nedeni: ";
+  return adminNote?.includes(marker) ? adminNote.split(marker).at(-1)!.trim() : null;
+}
+
+function formatDay(date: Date): string {
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Istanbul",
+  }).format(date);
+}
+
+/** Tahmini hazır olma bilgisi; yalnızca ürünlerin üretim süresi yazılıysa. */
+function readyLine(type: OrderEmailType, order: OrderWithItems): string | null {
+  if (type !== "PAID") return null;
+  const date = estimatedReadyDate(order);
+  return date
+    ? `Siparişinizin en geç ${formatDay(date)} tarihinde hazır olmasını bekliyoruz. Bu tahmini tarihtir; teslimat günü için sizi ayrıca arayacağız.`
+    : null;
+}
+
+function shippingLine(type: OrderEmailType, order: OrderWithItems): string | null {
+  if (type !== "SHIPPED") return null;
+  const parts = [carrierLabel(order), order.trackingNumber && `Takip no: ${order.trackingNumber}`];
+  return parts.filter(Boolean).join(" · ") || order.productionNote || null;
+}
+
 function summaryHtml(order: OrderWithItems): string {
   const rows = order.items
     .map(
       (item) => `<tr>
         <td style="padding:8px 0;border-bottom:1px solid #cdd7cc;font-size:13px;line-height:1.5;">
-          ${escapeHtml(item.productName)}
+          ${photoHtml(item)}
+          ${escapeHtml(displayName(item.productName))}
           <div style="color:#4d6156;font-size:11px;">${escapeHtml(item.productCode)}</div>
         </td>
         <td style="padding:8px 4px;border-bottom:1px solid #cdd7cc;font-size:13px;text-align:center;">${item.quantity}</td>
@@ -119,7 +181,7 @@ function summaryText(order: OrderWithItems): string {
   const items = order.items
     .map(
       (item) =>
-        `- ${item.productName} (${item.productCode}) x ${item.quantity} — ${formatTRY(item.totalPrice.toString())}`,
+        `- ${displayName(item.productName)} (${item.productCode}) x ${item.quantity} — ${formatTRY(item.totalPrice.toString())}`,
     )
     .join("\n");
   return `${items}\n\nAra toplam: ${formatTRY(order.subtotal.toString())}\nToplam: ${formatTRY(order.total.toString())}`;
@@ -168,6 +230,10 @@ function intro(type: OrderEmailType): string {
       return "Siparişiniz teslim edildi. Bizi tercih ettiğiniz için teşekkür ederiz.";
     case "CANCELLED":
       return "Siparişiniz iptal edildi.";
+    case "PAYMENT_REMINDER":
+      return "Siparişinizi üretime almak için havalenizi bekliyoruz. Ödemenizi yaptıysanız bu mesajı dikkate almayın; hesabımıza geçince size haber vereceğiz.";
+    case "REVIEW_REQUEST":
+      return "Mobilyanız elinize ulaşalı birkaç gün oldu. Memnun musunuz, düzeltmemizi istediğiniz bir şey var mı? Bu maili yanıtlayarak veya WhatsApp'tan yazarak anlatabilirsiniz. Evinizdeki halinin bir fotoğrafını gönderirseniz çok seviniriz.";
   }
 }
 
@@ -177,6 +243,7 @@ export function buildOrderEmail({
   settings,
   bankAccounts,
   customNote,
+  attached = false,
 }: BuildInput): OrderEmailContent {
   const siteName = settings.siteName || "Pink Home";
   const title = TITLES[type];
@@ -199,7 +266,17 @@ export function buildOrderEmail({
     );
   }
 
-  if (type === "PAYMENT_PENDING") {
+  const ready = readyLine(type, order);
+  if (ready) bodyParts.push(renderInfoBox(escapeHtml(ready)));
+
+  const shipping = shippingLine(type, order);
+  if (shipping) {
+    const track = trackingUrl(order);
+    bodyParts.push(renderInfoBox(`<strong>Kargo/teslimat:</strong> ${escapeHtml(shipping)}`));
+    if (track) bodyParts.push(renderButton(track, "Kargomu takip et"));
+  }
+
+  if (WITH_BANK.includes(type)) {
     if (bankAccounts.length > 0) bodyParts.push(paymentHtml(order, bankAccounts));
     bodyParts.push(
       renderParagraph(
@@ -216,17 +293,9 @@ export function buildOrderEmail({
     );
   }
 
-  if (type === "SHIPPED" && order.productionNote) {
-    // Bu alan müşteriye görünür: iç not yerine kargo takip bilgisi yazılmalı.
-    bodyParts.push(
-      renderInfoBox(`<strong>Kargo/teslimat bilgisi:</strong> ${escapeHtml(order.productionNote)}`),
-    );
-  }
-
-  if (type === "CANCELLED" && order.adminNote) {
-    bodyParts.push(
-      renderInfoBox(`<strong>İptal nedeni:</strong> ${escapeHtml(order.adminNote)}`),
-    );
+  const reason = type === "CANCELLED" ? cancelReason(order.adminNote) : null;
+  if (reason) {
+    bodyParts.push(renderInfoBox(`<strong>İptal nedeni:</strong> ${escapeHtml(reason)}`));
   }
 
   if (type === "CANCELLED" && order.status === "CANCELLED") {
@@ -247,12 +316,28 @@ export function buildOrderEmail({
 
   bodyParts.push(summaryHtml(order));
 
+  if (attached) {
+    bodyParts.push(
+      renderParagraph(
+        `<span style="color:#4d6156;font-size:13px;">Sipariş belgesi (PDF) bu e-postaya ekli: sipariş özeti, sipariş koşulları ve onayladığınız sözleşmeler.</span>`,
+      ),
+    );
+  }
+
   bodyParts.push(
     renderParagraph(
       `<a href="${escapeHtml(`${siteUrl()}${orderSummaryPath(order)}`)}" style="color:#14261d;text-decoration:underline;">Sipariş özetini görüntüle</a><br />
        <a href="${escapeHtml(`${siteUrl()}${orderDocumentPath(order)}`)}" style="color:#14261d;text-decoration:underline;">Sipariş belgesini ve sözleşmeleri indir (PDF)</a>`,
     ),
   );
+
+  const waLink = settings.whatsapp
+    ? whatsappUrl(
+        settings.whatsapp,
+        `Merhaba, ${order.orderNumber} numaralı siparişim hakkında yazıyorum.`,
+      )
+    : null;
+  if (waLink) bodyParts.push(renderButton(waLink, "WhatsApp'tan yazın"));
 
   const html = renderLayout({
     siteName,
@@ -274,7 +359,13 @@ export function buildOrderEmail({
     `Teslimat adresi: ${addressLine(order)}`,
   ];
 
-  if (type === "PAYMENT_PENDING" && bankAccounts.length > 0) {
+  if (ready) textParts.push("", ready);
+  if (shipping) {
+    textParts.push("", `Kargo/teslimat: ${shipping}`);
+    const track = trackingUrl(order);
+    if (track) textParts.push(`Takip: ${track}`);
+  }
+  if (WITH_BANK.includes(type) && bankAccounts.length > 0) {
     textParts.push("", paymentText(order, bankAccounts));
   }
   if (customNote) {
@@ -286,11 +377,11 @@ export function buildOrderEmail({
   if (type === "ORDER_RECEIVED" && order.customerNote) {
     textParts.push("", `Sipariş notunuz: ${order.customerNote}`);
   }
-  if (type === "SHIPPED" && order.productionNote) {
-    textParts.push("", `Kargo/teslimat bilgisi: ${order.productionNote}`);
-  }
-  if (type === "CANCELLED" && order.adminNote) {
-    textParts.push("", `İptal nedeni: ${order.adminNote}`);
+  if (reason) textParts.push("", `İptal nedeni: ${reason}`);
+  if (waLink) textParts.push("", `WhatsApp: ${waLink}`);
+
+  if (attached) {
+    textParts.push("", "Sipariş belgesi (PDF) ekte: sipariş özeti, koşullar ve sözleşmeler.");
   }
 
   textParts.push(

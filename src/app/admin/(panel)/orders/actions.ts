@@ -7,15 +7,17 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth";
+import type { OrderStatus } from "@/generated/prisma/enums";
+import { requireRole, type AdminSession } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import {
   notifyOrderStatusChanged,
   resendOrderEmail,
 } from "@/lib/email/order-notifications";
 import type { OrderEmailType } from "@/lib/email/order-templates";
-import { canTransition } from "@/lib/order-transitions";
+import { changeOrderStatus } from "@/lib/orders/change-status";
 import { prisma } from "@/lib/prisma";
+import { CARRIERS, carrierLabel } from "@/lib/shipping";
 import {
   orderStatusUpdateSchema,
   trPhoneSchema,
@@ -107,51 +109,22 @@ export async function updateOrderAction(formData: FormData): Promise<void> {
   if (!parsed.success) return;
 
   const { orderId, status, adminNote } = parsed.data;
+  await applyStatus(admin, orderId, status, adminNote);
+}
 
-  const existing = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { orderNumber: true, status: true },
-  });
-  if (!existing) return;
-
-  // Geçersiz durum geçişini reddet (PRD §25 + order-transitions.ts).
-  if (!canTransition(existing.status, status)) {
-    return;
-  }
-
-  // CANCELLED'a geçerken iptal nedeni zorunlu — adminNote içine yazılır.
-  if (status === "CANCELLED" && !adminNote) {
-    return;
-  }
-
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status,
-      adminNote: adminNote || null,
-      lastEditedById: admin.id,
-      lastEditedAt: new Date(),
-    },
-  });
-
-  if (existing.status !== status) {
-    after(() => notifyOrderStatusChanged(orderId, status));
-  }
-
-  await recordAudit({
-    actor: admin,
-    action: existing.status !== status ? "STATUS_CHANGE" : "UPDATE",
-    entityType: "Order",
-    entityId: orderId,
-    summary:
-      existing.status !== status
-        ? `${existing.orderNumber} durumu ${existing.status} → ${status}`
-        : `${existing.orderNumber} güncellendi`,
-    metadata: { from: existing.status, to: status },
-  });
-
+/** Durumu değiştirir, müşteriye haber verir ve ekranları tazeler. */
+async function applyStatus(
+  admin: AdminSession,
+  orderId: string,
+  status: OrderStatus,
+  cancelReason?: string,
+): Promise<void> {
+  const result = await changeOrderStatus(orderId, status, { admin }, { cancelReason });
+  if (!result.ok || !result.changed) return;
+  after(() => notifyOrderStatusChanged(orderId, status));
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/admin/orders");
+  revalidatePath("/admin");
 }
 
 // Liste satırından hızlı durum değişimi — adminNote'a dokunmaz.
@@ -171,35 +144,9 @@ export async function quickStatusUpdateAction(formData: FormData): Promise<void>
   if (!parsed.success) return;
 
   const { orderId, status } = parsed.data;
-
-  const existing = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { orderNumber: true, status: true },
-  });
-  if (!existing) return;
-  if (!canTransition(existing.status, status)) return;
   // Listedeki hızlı değişimde iptal neden detay sayfasından istenir.
   if (status === "CANCELLED") return;
-
-  await prisma.order.update({
-    where: { id: orderId },
-    data: { status, lastEditedById: admin.id, lastEditedAt: new Date() },
-  });
-
-  if (existing.status !== status) {
-    after(() => notifyOrderStatusChanged(orderId, status));
-  }
-
-  await recordAudit({
-    actor: admin,
-    action: "STATUS_CHANGE",
-    entityType: "Order",
-    entityId: orderId,
-    summary: `${existing.orderNumber} durumu ${existing.status} → ${status} (hızlı)`,
-    metadata: { from: existing.status, to: status, quick: true },
-  });
-  revalidatePath(`/admin/orders/${orderId}`);
-  revalidatePath("/admin/orders");
+  await applyStatus(admin, orderId, status);
 }
 
 // İptal: nedeni adminNote'a "İptal nedeni: ..." olarak yazar.
@@ -218,37 +165,45 @@ export async function cancelOrderAction(formData: FormData): Promise<void> {
     });
   if (!parsed.success) return;
 
-  const { orderId, reason } = parsed.data;
+  await applyStatus(admin, parsed.data.orderId, "CANCELLED", parsed.data.reason);
+}
 
-  const existing = await prisma.order.findUnique({
+/** Kargo firması ve takip numarası; "Gönderildi" mailinde müşteriye gider. */
+export async function saveShippingAction(formData: FormData): Promise<void> {
+  const admin = await requireRole("EDITOR");
+  if (!admin) return;
+
+  const parsed = z
+    .object({
+      orderId: z.string().uuid(),
+      carrier: z.string().refine((value) => value === "" || Object.hasOwn(CARRIERS, value)),
+      trackingNumber: z.string().trim().max(60),
+    })
+    .safeParse({
+      orderId: formData.get("orderId"),
+      carrier: formData.get("carrier") ?? "",
+      trackingNumber: formData.get("trackingNumber") ?? "",
+    });
+  if (!parsed.success) return;
+
+  const { orderId, carrier, trackingNumber } = parsed.data;
+  const order = await prisma.order.update({
     where: { id: orderId },
-    select: { orderNumber: true, status: true, adminNote: true },
+    data: {
+      shippingCarrier: carrier || null,
+      trackingNumber: trackingNumber || null,
+      lastEditedById: admin.id,
+      lastEditedAt: new Date(),
+    },
   });
-  if (!existing) return;
-  if (!canTransition(existing.status, "CANCELLED")) return;
-
-  const note = `İptal nedeni: ${reason}`;
-  const adminNote = existing.adminNote
-    ? `${existing.adminNote}\n${note}`
-    : note;
-
-  await prisma.order.update({
-    where: { id: orderId },
-    data: { status: "CANCELLED", adminNote, lastEditedById: admin.id, lastEditedAt: new Date() },
-  });
-
-  after(() => notifyOrderStatusChanged(orderId, "CANCELLED"));
-
   await recordAudit({
     actor: admin,
-    action: "STATUS_CHANGE",
+    action: "UPDATE",
     entityType: "Order",
     entityId: orderId,
-    summary: `${existing.orderNumber} iptal edildi: ${reason}`,
-    metadata: { from: existing.status, to: "CANCELLED", reason },
+    summary: `${order.orderNumber} kargo bilgisi: ${[carrierLabel(order), order.trackingNumber].filter(Boolean).join(" · ") || "temizlendi"}`,
   });
   revalidatePath(`/admin/orders/${orderId}`);
-  revalidatePath("/admin/orders");
 }
 
 // Yalnızca admin notunu kaydeder (durumdan bağımsız).
@@ -293,6 +248,8 @@ const EMAIL_TYPES = [
   "SHIPPED",
   "COMPLETED",
   "CANCELLED",
+  "PAYMENT_REMINDER",
+  "REVIEW_REQUEST",
 ] as const satisfies readonly OrderEmailType[];
 
 export type ResendOrderEmailState = {

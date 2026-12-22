@@ -19,6 +19,8 @@ const EMAIL_TYPE_OPTIONS: EmailTypeOption[] = [
   { value: "SHIPPED", label: "Kargoda" },
   { value: "COMPLETED", label: "Teslimat tamamlandı" },
   { value: "CANCELLED", label: "İptal edildi" },
+  { value: "PAYMENT_REMINDER", label: "Ödeme hatırlatması" },
+  { value: "REVIEW_REQUEST", label: "Memnuniyet / yorum isteği" },
 ];
 
 export function OrderEmailResend({

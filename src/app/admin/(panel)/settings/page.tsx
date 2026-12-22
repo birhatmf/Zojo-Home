@@ -5,6 +5,11 @@ export const metadata: Metadata = { title: "Ayarlar" };
 
 const sections = [
   {
+    href: "/admin/settings/notifications",
+    title: "Bildirimler",
+    description: "Telegram botu, havale hatırlatması ve memnuniyet maili.",
+  },
+  {
     href: "/admin/settings/site",
     title: "Site Yönetimi",
     description: "Bakım modu ve footer logo boyutu.",
