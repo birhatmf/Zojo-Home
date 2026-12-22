@@ -1,0 +1,200 @@
+# =============================================================================
+# Zojo Home - Production Docker Compose Stack
+# Services:
+#   - postgres : PostgreSQL 16 (isolated internal backend network)
+#   - migrate  : One-shot Prisma 7 migration runner (`prisma migrate deploy`)
+#   - app      : Next.js 16 standalone server (non-root)
+#   - nginx    : Hardened reverse proxy (rate-limiting, headers, TLS-ready)
+#
+# Quick start:
+#   cp .env.docker.example .env   # then set strong POSTGRES_PASSWORD & AUTH_SECRET
+#   docker compose build
+#   docker compose up -d
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zojo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zojo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env icinde tanimlanmali}
+      POSTGRES_DB: ${POSTGRES_DB:-zojo_home}
+      TZ: Europe/Istanbul
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    # Database is intentionally NOT exposed to the host network.
+    # For local debugging only, uncomment:
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zojo} -d ${POSTGRES_DB:-zojo_home}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    image: zojo-home-migrator:latest
+    container_name: zojo-migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zojo}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env icinde tanimlanmali}@postgres:5432/${POSTGRES_DB:-zojo_home}?schema=public
+      ALLOW_SEED: ${ALLOW_SEED:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
+    image: zojo-home-app:latest
+    container_name: zojo-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Istanbul
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zojo}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env icinde tanimlanmali}@postgres:5432/${POSTGRES_DB:-zojo_home}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET .env icinde tanimlanmali (openssl rand -hex 32)}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
+      NEXT_IMAGE_REMOTE_HOSTS: ${NEXT_IMAGE_REMOTE_HOSTS:-}
+      # Proxies in front of Nginx that append to X-Forwarded-For (0 = Nginx only, 1 = Cloudflare + Nginx)
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
+      # Optional Mailflare email notifications
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAILFLARE_API_URL: ${MAILFLARE_API_URL:-}
+      MAILFLARE_API_KEY: ${MAILFLARE_API_KEY:-}
+      MAILFLARE_MAILBOX_ID: ${MAILFLARE_MAILBOX_ID:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      # Optional Telegram order alerts
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Optional NkolayPos virtual POS fallback env vars (can also be set in Admin Panel)
+      NKOLAY_BASE_URL: ${NKOLAY_BASE_URL:-}
+      NKOLAY_SX: ${NKOLAY_SX:-}
+      NKOLAY_SX_CANCEL: ${NKOLAY_SX_CANCEL:-}
+      NKOLAY_SX_LIST: ${NKOLAY_SX_LIST:-}
+      NKOLAY_SECRET_KEY: ${NKOLAY_SECRET_KEY:-}
+      NKOLAY_CALLBACK_BASE_URL: ${NKOLAY_CALLBACK_BASE_URL:-}
+      NKOLAY_AGENT_CODE: ${NKOLAY_AGENT_CODE:-}
+      NKOLAY_MERCHANT_CUSTOMER_NO: ${NKOLAY_MERCHANT_CUSTOMER_NO:-}
+      NKOLAY_FORM_ORIGIN: ${NKOLAY_FORM_ORIGIN:-}
+    volumes:
+      # Persistent storage for uploaded product/CMS media (`/api/media/*`)
+      - media_data:/app/storage/media
+      # Persistent Next.js image optimization cache
+      - next_cache:/app/.next/cache
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: zojo-nginx
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - certbot_www:/var/www/certbot:ro
+      # Uncomment below when using nginx/conf.d/ssl.conf.example with Let's Encrypt:
+      # - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - frontend
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /var/cache/nginx:noexec,nosuid,size=64m
+      - /var/run:noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/nginx-health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+  media_data:
+  next_cache:
+  certbot_www:

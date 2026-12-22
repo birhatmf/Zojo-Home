@@ -92,15 +92,13 @@ export function clearAttempts(key: string): void {
 /**
  * İstemci IP'sini belirler.
  *
- * X-Forwarded-For biçimi: "istemci, proxy1, proxy2, ..."
- * En soldaki değer gerçek istemci IP'sidir ve doğrudan bağlandığımız proxy
- * tarafından eklenir; aradaki değerler istemci tarafından sahtelenebilir.
- * Bu yüzden ilk değer kullanılır.
+ * X-Forwarded-For biçimi: "istemci, proxy1, proxy2, ..." Her proxy listeye
+ * SONDAN ekler; baştaki değerleri istemci kendisi yazabilir (sahtelenebilir).
+ * Bu yüzden varsayılan olarak SON değer okunur.
  *
- * `TRUSTED_PROXY_COUNT` env değişkeniyle kaç sondaki proxy'ye güvenildiği
- * belirtilebilir (örn. Cloudflare + Nginx zinciri için 2). Bu durumda en
- * soldan o kadar geriye gidilir; kalan kısım istemci tarafından kontrol
- * edilebilir olduğundan YOK sayılır.
+ * `TRUSTED_PROXY_COUNT`, en dıştaki güvenilir proxy'den sonra listeye ekleme
+ * yapan ek proxy sayısıdır: tek Nginx için 0, Cloudflare + Nginx için 1.
+ * Gerçekte olandan büyük değer IP sahteciliğine izin verir.
  *
  * Hiçbir IP kaynağı yoksa "unknown" döner; çağıran rate-limit fonksiyonları
  * bu durumda daha gevşek limit uygulamalı çünkü tüm meçhul IP'ler aynı

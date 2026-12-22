@@ -1,0 +1,47 @@
+# Dependencies & build outputs
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+src/generated
+
+# Git & editor
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime data & logs
+storage
+public/uploads
+logs
+*.log
+
+# Docs & non-runtime repo assets
+docs
+design-system
+deploy
+images
+nginx
+cleaned_pinkhome_products.csv
+prd.md
+yasal.md
+README.md
+AGENTS.md
+CLAUDE.md
+ecosystem.config.js
+docker-compose*.yml
+Dockerfile*
+.dockerignore

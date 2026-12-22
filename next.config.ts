@@ -10,6 +10,8 @@ const allowedImageHosts = (process.env.NEXT_IMAGE_REMOTE_HOSTS ?? "")
   .filter((host) => host.length > 0 && host !== "*" && host !== "**");
 
 const nextConfig: NextConfig = {
+  // Docker imajı için minimal standalone çıktı üretir (.next/standalone/server.js).
+  output: "standalone",
   // Yasal sayfaların şartnamedeki eski adlarından güncel adreslere kalıcı
   // yönlendirme. Mevcut URL'ler ve footer linkleri değişmez.
   async redirects() {
