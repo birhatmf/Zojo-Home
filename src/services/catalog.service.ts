@@ -7,12 +7,14 @@ const productInclude = {
   categories: true,
 } as const;
 
-export async function getActiveProducts() {
-  return prisma.product.findMany({
-    where: { status: "ACTIVE" },
+/** Verilen kimliklerdeki ürünler, aynı sırayla. */
+export async function getProductsByIds(ids: string[]) {
+  const products = await prisma.product.findMany({
+    where: { id: { in: ids }, status: "ACTIVE" },
     include: productInclude,
-    orderBy: { createdAt: "desc" },
   });
+  const byId = new Map(products.map((product) => [product.id, product]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export async function getFeaturedProducts() {
@@ -40,14 +42,6 @@ export async function getActiveCategories() {
 
 export async function getCategoryBySlug(slug: string) {
   return prisma.category.findFirst({ where: { slug, active: true } });
-}
-
-export async function getProductsByCategory(categoryId: string) {
-  return prisma.product.findMany({
-    where: { status: "ACTIVE", categories: { some: { id: categoryId } } },
-    include: productInclude,
-    orderBy: { createdAt: "desc" },
-  });
 }
 
 // Ana sayfa "Vitrin": admin'in seçtiği, sıralı ve aktif ürünler.

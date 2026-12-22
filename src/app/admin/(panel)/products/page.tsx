@@ -4,10 +4,18 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { ProductTable } from "@/components/admin/product-table";
+import { searchProductIds } from "@/lib/search-query";
 
 export const metadata: Metadata = { title: "Ürünler" };
 
 const PAGE_SIZE = 20;
+
+const SORTS = {
+  updated: { label: "Son güncellenen", orderBy: { updatedAt: "desc" } },
+  name: { label: "Ada göre", orderBy: { name: "asc" } },
+  price_asc: { label: "Fiyat (düşük)", orderBy: { price: "asc" } },
+  price_desc: { label: "Fiyat (yüksek)", orderBy: { price: "desc" } },
+} as const;
 
 const STATUS_LABELS = { DRAFT: "Taslak", ACTIVE: "Yayında", INACTIVE: "Pasif" } as const;
 
@@ -16,6 +24,7 @@ type ProductsPageProps = {
     q?: string;
     status?: string;
     category?: string;
+    sort?: string;
     page?: string;
   }>;
 };
@@ -28,22 +37,21 @@ export default async function AdminProductsPage({ searchParams }: ProductsPagePr
       ? params.status
       : null;
   const categoryId = params.category ?? "";
+  const sort =
+    params.sort && Object.hasOwn(SORTS, params.sort)
+      ? (params.sort as keyof typeof SORTS)
+      : "updated";
   const page = Math.max(1, Number(params.page) || 1);
 
   const where: Prisma.ProductWhereInput = {};
   if (validStatus) where.status = validStatus;
   if (categoryId) where.categories = { some: { id: categoryId } };
-  if (query) {
-    where.OR = [
-      { name: { contains: query, mode: "insensitive" } },
-      { productCode: { contains: query, mode: "insensitive" } },
-    ];
-  }
+  if (query) where.id = { in: await searchProductIds(query) };
 
   const [products, total, categories] = await Promise.all([
     prisma.product.findMany({
       where,
-      orderBy: { updatedAt: "desc" },
+      orderBy: SORTS[sort].orderBy,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {
@@ -65,6 +73,7 @@ export default async function AdminProductsPage({ searchParams }: ProductsPagePr
     if (query) p.set("q", query);
     if (validStatus) p.set("status", validStatus);
     if (categoryId) p.set("category", categoryId);
+    if (sort !== "updated") p.set("sort", sort);
     if (targetPage > 1) p.set("page", String(targetPage));
     const qs = p.toString();
     return `/admin/products${qs ? `?${qs}` : ""}`;
@@ -76,11 +85,13 @@ export default async function AdminProductsPage({ searchParams }: ProductsPagePr
       q: query || undefined,
       status: validStatus ?? undefined,
       category: categoryId || undefined,
+      sort: sort !== "updated" ? sort : undefined,
       ...overrides,
     };
     if (merged.q) p.set("q", merged.q);
     if (merged.status) p.set("status", merged.status);
     if (merged.category) p.set("category", merged.category);
+    if (merged.sort) p.set("sort", merged.sort);
     const qs = p.toString();
     return `/admin/products${qs ? `?${qs}` : ""}`;
   }
@@ -100,6 +111,18 @@ export default async function AdminProductsPage({ searchParams }: ProductsPagePr
               aria-label="Ürün ara"
               className="h-9 w-52 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-ring"
             />
+            <select
+              name="sort"
+              defaultValue={sort}
+              aria-label="Sıralama"
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-ring"
+            >
+              {Object.entries(SORTS).map(([value, option]) => (
+                <option key={value} value={value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
             <button
               type="submit"
               className="h-9 rounded-md border border-border px-3 text-sm transition-colors hover:bg-muted"

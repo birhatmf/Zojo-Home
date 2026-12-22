@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIn, LogOut, MessageCircle, ShoppingBag, User, UserPlus } from "lucide-react";
+import { LogIn, LogOut, MessageCircle, Search, ShoppingBag, User, UserPlus } from "lucide-react";
 
 import { MobileNav } from "@/components/storefront/mobile-nav";
 import { CartBadge } from "@/components/storefront/cart-badge";
@@ -148,6 +148,15 @@ export function HeaderBar({
               <MessageCircle className="size-5" />
             </a>
           )}
+          <Link
+            href="/urunler"
+            aria-label="Ürün ara"
+            className={`inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${
+              light ? "text-background" : "text-muted-foreground"
+            }`}
+          >
+            <Search className="size-5" />
+          </Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button

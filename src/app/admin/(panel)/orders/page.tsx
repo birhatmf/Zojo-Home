@@ -9,6 +9,7 @@ import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
 } from "@/lib/order-status";
+import { searchOrderIds } from "@/lib/search-query";
 import { OrderStatusInlineSelect } from "@/components/admin/order-status-inline-select";
 
 export const metadata: Metadata = {
@@ -89,7 +90,9 @@ function parseFilters(
   };
 }
 
-function buildWhere(filters: Filters): Prisma.OrderWhereInput {
+async function buildWhere(
+  filters: Filters,
+): Promise<Prisma.OrderWhereInput> {
   const where: Prisma.OrderWhereInput = {};
 
   if (filters.status) where.status = filters.status;
@@ -107,36 +110,7 @@ function buildWhere(filters: Filters): Prisma.OrderWhereInput {
     if (filters.max !== undefined) where.total.lte = Number(filters.max);
   }
 
-  const q = filters.q;
-  if (q) {
-    // Telefon numarası farklı biçimlerde girilebilir; yalnızca rakamlara indirip
-    // normalize edilmiş alanda ara (örn. "+90 532…" ↔ "0532")
-    const digits = q.replace(/\D/g, "");
-    const or: Prisma.OrderWhereInput[] = [
-      { orderNumber: { contains: q, mode: "insensitive" } },
-      { customerFirstName: { contains: q, mode: "insensitive" } },
-      { customerLastName: { contains: q, mode: "insensitive" } },
-      { email: { contains: q, mode: "insensitive" } },
-      { phone: { contains: q } },
-      { city: { contains: q, mode: "insensitive" } },
-      { district: { contains: q, mode: "insensitive" } },
-      { address: { contains: q, mode: "insensitive" } },
-      { companyName: { contains: q, mode: "insensitive" } },
-      { taxOffice: { contains: q, mode: "insensitive" } },
-      { taxNumber: { contains: digits || q } },
-      { tcNumber: { contains: digits || q } },
-      { postalCode: { contains: digits || q } },
-      // Sepetteki ürün adına göre arama ("masa" → masa siparişleri)
-      { items: { some: { productName: { contains: q, mode: "insensitive" } } } },
-      { items: { some: { productCode: { contains: q, mode: "insensitive" } } } },
-      { adminNote: { contains: q, mode: "insensitive" } },
-      { customerNote: { contains: q, mode: "insensitive" } },
-    ];
-    if (digits.length >= 3) {
-      or.push({ phoneNormalized: { contains: digits } });
-    }
-    where.OR = or;
-  }
+  if (filters.q) where.id = { in: await searchOrderIds(filters.q) };
 
   return where;
 }
@@ -178,15 +152,16 @@ export default async function AdminOrdersPage({ searchParams }: OrdersPageProps)
   const filters = parseFilters(rawParams);
   const page = Math.max(1, Number(rawParams.page) || 1);
 
+  const where = await buildWhere(filters);
   const [orders, total] = await Promise.all([
     prisma.order.findMany({
-      where: buildWhere(filters),
+      where,
       orderBy: orderByFor(filters.sort),
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { _count: { select: { items: true } } },
     }),
-    prisma.order.count({ where: buildWhere(filters) }),
+    prisma.order.count({ where }),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -358,7 +333,8 @@ export default async function AdminOrdersPage({ searchParams }: OrdersPageProps)
         <p className="mt-3 text-xs text-muted-foreground">
           Arama şunları kapsar: sipariş no, müşteri adı-soyadı, telefon (farklı
           biçimlerde), e-posta, şehir-ilçe-adres, şirket ünvanı, vergi/T.C. no,
-          posta kodu, sepetteki ürün adı-kodu ve notlar.
+          posta kodu, sepetteki ürün adı-kodu ve notlar. Birden fazla kelime
+          yazılabilir; Türkçe karakter fark etmez.
         </p>
       </form>
 

@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ProductCard } from "@/components/storefront/product-card";
-import { toProductCardData } from "@/lib/product";
 import {
-  getActiveCategories,
-  getActiveProducts,
-} from "@/services/catalog.service";
+  ProductListing,
+  type ListingParams,
+} from "@/components/storefront/product-listing";
+import { getActiveCategories } from "@/services/catalog.service";
 
 export const metadata: Metadata = {
   title: "Ürünler",
   description: "Butik ahşap mobilya koleksiyonumuz.",
 };
 
-export default async function ProductsPage() {
-  const [products, categories] = await Promise.all([
-    getActiveProducts(),
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<ListingParams>;
+}) {
+  const [params, categories] = await Promise.all([
+    searchParams,
     getActiveCategories(),
   ]);
 
@@ -38,22 +41,11 @@ export default async function ProductsPage() {
         )}
       </header>
 
-      {products.length > 0 ? (
-        <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
-          {products.map((product, index) => (
-            <ProductCard
-              key={product.id}
-              product={toProductCardData(product)}
-              priority={index < 4}
-              headingLevel="h2"
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-10 text-sm text-muted-foreground">
-          Henüz yayında ürün bulunmuyor.
-        </p>
-      )}
+      <ProductListing
+        basePath="/urunler"
+        params={params}
+        emptyText="Henüz yayında ürün bulunmuyor."
+      />
     </div>
   );
 }
