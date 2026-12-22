@@ -66,11 +66,23 @@ export function buildNewOrderTelegramMessage(
   return `${header}${itemsHeader}${visible ? `\n${visible}` : ""}${hiddenText()}${note}${link}`;
 }
 
-/** Sipariş oluşturulduktan sonra çağrılır. Hata siparişi etkilemez. */
+/**
+ * Sipariş oluşturulduktan sonra çağrılır (ve PAID callback'te yedek tetikleyici
+ * olarak). Hata siparişi etkilemez. Aynı sipariş için yalnızca bir bildirim
+ * gönderilir: `telegramNotifiedAt` atomik olarak claim edilir, gönderim
+ * başarısız olursa claim geri alınır.
+ */
 export async function notifyNewOrderTelegram(orderId: string): Promise<void> {
   if (!isTelegramEnabled()) return;
 
+  const claimedAt = new Date();
   try {
+    const claim = await prisma.order.updateMany({
+      where: { id: orderId, telegramNotifiedAt: null },
+      data: { telegramNotifiedAt: claimedAt },
+    });
+    if (claim.count === 0) return;
+
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: { items: true },
@@ -80,6 +92,12 @@ export async function notifyNewOrderTelegram(orderId: string): Promise<void> {
     const settings = await getSiteSettings();
     await sendTelegramMessage(buildNewOrderTelegramMessage(order, settings));
   } catch (error) {
+    await prisma.order
+      .updateMany({
+        where: { id: orderId, telegramNotifiedAt: claimedAt },
+        data: { telegramNotifiedAt: null },
+      })
+      .catch(() => undefined);
     console.error(
       `[telegram] yeni sipariş bildirimi gönderilemedi (${orderId})`,
       error,

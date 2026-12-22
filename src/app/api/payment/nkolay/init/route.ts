@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 
 import { getVerifiedCustomer } from "@/lib/customer-auth";
 import { buildPaymentForm } from "@/lib/nkolay/client";
 import { getNkolayConfig, isNkolayConfigured } from "@/lib/nkolay/config";
+import { notifyNewOrderTelegram } from "@/lib/notify/order-notifications";
 import { createOrderFromCart } from "@/lib/orders/create";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimit, UNKNOWN_IP_LIMITS } from "@/lib/rate-limit";
@@ -97,6 +98,10 @@ export async function POST(request: NextRequest) {
   if (!created.ok) {
     return NextResponse.json({ error: created.error }, { status: created.status });
   }
+
+  // Sipariş ödeme öncesinde de bildirilir; PAID callback'teki tetikleyici
+  // yalnızca bu gönderim başarısız olduysa tekrar dener (telegramNotifiedAt).
+  after(() => notifyNewOrderTelegram(created.order.id));
 
   const clientRefCode = buildClientRefCode(created.order.orderNumber);
   const amount = Number(created.order.total).toFixed(2);

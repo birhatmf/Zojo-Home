@@ -261,6 +261,10 @@ model Order {
   // Ödeme tamamlandığında doldurulur (sanal POS callback).
   paidAt DateTime?
 
+  // Yeni sipariş Telegram bildirimi gönderildiğinde doldurulur. Aynı sipariş
+  // için ikinci bildirim (örn. PAID callback) gönderilmesini engeller.
+  telegramNotifiedAt DateTime?
+
   // Üretim hattı takibi (production lifecycle)
   productionStage ProductionStage?
   // Minder/döşeme yapıldı mı? (bazı ürünlerde opsiyonel — checkbox)
