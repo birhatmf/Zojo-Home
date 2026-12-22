@@ -55,6 +55,9 @@ jobs:
         run: npx prisma generate
       - name: Apply migrations
         run: npx prisma migrate deploy
+      # Next.js 16 route/layout tiplerini (LayoutProps vb.) üretir; tsc bunlara ihtiyaç duyar.
+      - name: Generate Next.js types
+        run: npx next typegen
       - name: Lint
         run: npm run lint
       - name: Typecheck
