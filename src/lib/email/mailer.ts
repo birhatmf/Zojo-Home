@@ -54,13 +54,12 @@ export async function sendMail(input: SendMailInput): Promise<string> {
       html: input.html,
       text: input.text,
       mailboxId,
-      // Standart biçim: içerik base64 olarak gönderilir.
       ...(input.attachments?.length
         ? {
             attachments: input.attachments.map((file) => ({
               filename: file.filename,
-              content: file.content.toString("base64"),
-              contentType: file.contentType,
+              type: file.contentType,
+              contentBase64: file.content.toString("base64"),
             })),
           }
         : {}),
@@ -69,13 +68,16 @@ export async function sendMail(input: SendMailInput): Promise<string> {
   });
 
   const payload = (await response.json().catch(() => null)) as
-    | { messageId?: string; error?: string }
+    | { messageId?: string; error?: unknown }
     | null;
 
   if (!response.ok) {
-    throw new Error(
-      `Mailflare ${response.status}: ${payload?.error ?? "gönderim başarısız"}`,
-    );
+    const detail = payload?.error
+      ? typeof payload.error === "string"
+        ? payload.error
+        : JSON.stringify(payload.error)
+      : "gönderim başarısız";
+    throw new Error(`Mailflare ${response.status}: ${detail}`);
   }
 
   return payload?.messageId ?? "";
