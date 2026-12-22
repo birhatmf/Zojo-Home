@@ -62,3 +62,6 @@ wfx-*.json
 
 # Kök dizine bırakılan veritabanı yedekleri (müşteri verisi içerir)
 /*.sql
+
+# Ürün fotoğrafları yerel kopya; repoya girmez
+/images/
